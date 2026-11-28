@@ -23,7 +23,7 @@ import {
   encodeBackupCode,
   decodeBackupData
 } from "./storage.js";
-import { GomachanSoundEngine } from "./sound.js?v=4";
+import { GomachanSoundEngine } from "./sound.js?v=5";
 import { Gomachan3DScene } from "./gomachan3d.js";
 
 class GomachanApp {
@@ -215,13 +215,13 @@ class GomachanApp {
       btnSoundToggle.textContent = this.sound.muted ? "音声：OFF" : "音声：ON";
     });
 
-    // Voice character audition buttons
+    // Voice pitch audition buttons (Ver.5)
+    const btnAudSoft = document.getElementById("btn-audition-soft");
+    if (btnAudSoft) btnAudSoft.addEventListener("click", () => this.sound.playSampleClip("sample_soft132"));
     const btnAudHau = document.getElementById("btn-audition-hau");
     if (btnAudHau) btnAudHau.addEventListener("click", () => this.sound.playSampleClip("happy_long"));
-    const btnAudBee = document.getElementById("btn-audition-bee");
-    if (btnAudBee) btnAudBee.addEventListener("click", () => this.sound.playSampleClip("sample_bee"));
-    const btnAudSayo = document.getElementById("btn-audition-sayo");
-    if (btnAudSayo) btnAudSayo.addEventListener("click", () => this.sound.playSampleClip("sample_sayo"));
+    const btnAudHigh = document.getElementById("btn-audition-high");
+    if (btnAudHigh) btnAudHigh.addEventListener("click", () => this.sound.playSampleClip("sample_high152"));
 
     // Data protection & backup controls
     document.getElementById("btn-copy-backup").addEventListener("click", async () => {

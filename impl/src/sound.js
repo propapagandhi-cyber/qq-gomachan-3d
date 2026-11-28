@@ -5,7 +5,7 @@
 
 import { EVOLUTION_FORMS, VOICE_VARIANTS } from "./config.js";
 
-export const AUDIO_VERSION = "v4";
+export const AUDIO_VERSION = "v5";
 
 export const VOICE_CLIPS = [
   "cute_short",
