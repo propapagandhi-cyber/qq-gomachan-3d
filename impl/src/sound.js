@@ -7,6 +7,11 @@ import { EVOLUTION_FORMS, VOICE_VARIANTS } from "./config.js";
 
 export const AUDIO_VERSION = "v7";
 
+export function getAudioClipUrl(clipId) {
+  const dir = clipId.startsWith("sample_") ? "./audio/legacy" : "./audio";
+  return `${dir}/${clipId}.mp3?${AUDIO_VERSION}`;
+}
+
 export const VOICE_CLIPS = [
   "cute_short",
   "cute_short_2",
@@ -88,7 +93,7 @@ export class GomachanSoundEngine {
     if (this.rawBuffers.has(clipId)) {
       return this.rawBuffers.get(clipId);
     }
-    const url = `./audio/${clipId}.mp3?${AUDIO_VERSION}`;
+    const url = getAudioClipUrl(clipId);
     const p = fetch(url, { cache: "no-cache" })
       .then((res) => (res.ok ? res.arrayBuffer() : null))
       .catch(() => null);

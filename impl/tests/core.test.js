@@ -15,7 +15,7 @@ import {
   decodeBackupData,
   chooseBetterSave
 } from "../src/storage.js";
-import { VOICE_CLIPS, CLIP_VARIANTS, computePlaybackRate, pickClipForCryType } from "../src/sound.js";
+import { VOICE_CLIPS, CLIP_VARIANTS, computePlaybackRate, pickClipForCryType, getAudioClipUrl } from "../src/sound.js";
 
 test("createInitialState initializes Gomachan with healthy fullness and mood", () => {
   const t0 = Date.UTC(2026, 10, 28, 0, 0, 0);
@@ -206,4 +206,6 @@ test("pickClipForCryType rotates variants and falls back safely for unknown cry 
   assert.ok(CLIP_VARIANTS.idle_qq.includes(pickClipForCryType("idle_qq", null, 0.5)));
   assert.equal(pickClipForCryType("angel_joy", "angel_joy", 0.5), "angel_joy");
   assert.equal(pickClipForCryType("unknown_cry", null, 0.5), "cute_short");
+  assert.ok(getAudioClipUrl("happy_long").startsWith("./audio/happy_long.mp3?"));
+  assert.ok(getAudioClipUrl("sample_hau142").startsWith("./audio/legacy/sample_hau142.mp3?"));
 });
