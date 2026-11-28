@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#dff4ff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>さわれる！QQゴマちゃん 3D</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <style>
+    :root {
+      --bg-top: #cbeeff;
+      --bg-mid: #e9f8ff;
+      --bg-bot: #b9e4ff;
+      --card-bg: rgba(255, 255, 255, 0.86);
+      --card-border: rgba(255, 255, 255, 0.95);
+      --text-main: #1d354d;
+      --text-sub: #53718c;
+      --accent-pink: #ff6b9d;
+      --accent-blue: #2b9af3;
+      --accent-green: #26c281;
+      --accent-orange: #ff9f43;
+      --shadow-soft: 0 8px 24px rgba(32, 85, 138, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      font-family: "Hiragino Maru Gothic ProN", "Rounded Mplus 1c", "Yu Gothic UI", "Meiryo", system-ui, sans-serif;
+      color: var(--text-main);
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 52%, var(--bg-bot) 100%);
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      height: 100dvh;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: env(safe-area-inset-top, 10px) 12px env(safe-area-inset-bottom, 12px);
+      overflow: hidden;
+    }
+
+    /* Snow / sparkle background layer */
+    .ambient-decor {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    /* Top Header & Gauges */
+    .top-panel {
+      position: relative;
+      z-index: 10;
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 2px solid var(--card-border);
+      border-radius: 22px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .title-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .app-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .app-title {
+      font-size: 16px;
+      font-weight: 800;
+      color: #164066;
+      letter-spacing: 0.02em;
+      margin: 0;
+    }
+
+    .form-badge {
+      font-size: 11.5px;
+      font-weight: 700;
+      background: linear-gradient(135deg, #fff0f6, #ffe0ef);
+      color: #d6336c;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid #ffc2dc;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      border: 1px solid rgba(43, 154, 243, 0.25);
+      background: rgba(255, 255, 255, 0.9);
+      color: var(--text-main);
+      border-radius: 12px;
+      padding: 5px 9px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+      transition: transform 0.12s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.93);
+    }
+
+    .gauges-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 0.85fr;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .gauge-box {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .gauge-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--text-sub);
+    }
+
+    .gauge-track {
+      height: 10px;
+      background: rgba(29, 53, 77, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+      padding: 1px;
+    }
+
+    .gauge-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.3s;
+    }
+
+    .affection-pill {
+      background: linear-gradient(135deg, #fff5f8, #ffe8f0);
+      border: 1px solid #ffd0e0;
+      border-radius: 14px;
+      padding: 4px 8px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .affection-pill .lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: #c2416d;
+    }
+
+    .affection-pill .val {
+      font-size: 14px;
+      font-weight: 800;
+      color: #e63973;
+    }
+
+    /* Event Banner */
+    .event-banner {
+      display: none;
+      background: linear-gradient(90deg, #fff4d6, #ffe8f5);
+      border: 1px solid #ffd480;
+      color: #7c4d00;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 12px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .event-banner.active {
+      display: flex;
+    }
+
+    /* Center 3D Viewport Area */
+    .stage-container {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 5;
+      margin: 4px 0;
+    }
+
+    #gomachan-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: grab;
+    }
+
+    #gomachan-canvas:active {
+      cursor: grabbing;
+    }
+
+    /* Speech Bubble */
+    .speech-bubble {
+      position: relative;
+      z-index: 8;
+      margin-top: 4px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 2px solid #ffffff;
+      border-radius: 20px;
+      padding: 8px 14px;
+      max-width: 94%;
+      box-shadow: 0 6px 20px rgba(25, 82, 133, 0.14);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: transform 0.2s ease;
+    }
+
+    .speech-bubble.pop {
+      transform: scale(1.04);
+    }
+
+    .status-tag {
+      font-size: 11px;
+      font-weight: 800;
+      color: #fff;
+      background: #38ada9;
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .bubble-text {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.35;
+    }
+
+    /* Floating Touch Particles (Hearts / Notes / Part Badges) */
+    .particle-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 30;
+      overflow: hidden;
+    }
+
+    .touch-particle {
+      position: absolute;
+      font-size: 24px;
+      font-weight: 800;
+      pointer-events: none;
+      transform: translate(-50%, -50%);
+      animation: floatUp 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      text-shadow: 0 3px 8px rgba(255, 107, 157, 0.3);
+      white-space: nowrap;
+    }
+
+    @keyframes floatUp {
+      0% {
+        opacity: 1;
+        transform: translate(-50%, -50%) scale(0.6);
+      }
+      35% {
+        opacity: 1;
+        transform: translate(-50%, -95%) scale(1.15);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(-50%, -155%) scale(0.95);
+      }
+    }
+
+    /* Camera & Orientation Quick Controls */
+    .camera-bar {
+      position: relative;
+      z-index: 8;
+      margin-top: auto;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      background: rgba(255, 255, 255, 0.76);
+      backdrop-filter: blur(8px);
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      box-shadow: 0 4px 14px rgba(24, 78, 128, 0.1);
+    }
+
+    .cam-btn {
+      border: none;
+      background: #ffffff;
+      color: #204b73;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.07);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: all 0.15s ease;
+    }
+
+    .cam-btn:active {
+      transform: scale(0.92);
+    }
+
+    .cam-btn.mode-active {
+      background: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    .cam-hint {
+      width: 100%;
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+      color: #3d6385;
+      margin-bottom: 2px;
+      text-shadow: 0 1px 2px rgba(255,255,255,0.85);
+    }
+
+    /* Bottom Dock: Feeding & Evolution/Event Controls */
+    .bottom-panel {
+      position: relative;
+      z-index: 10;
+      background: var(--card-bg);
+      backdrop-filter: blur(12px);
+      border: 2px solid var(--card-border);
+      border-radius: 24px;
+      padding: 10px 12px;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-sub);
+      padding: 0 4px;
+    }
+
+    .food-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+
+    .food-btn {
+      border: 2px solid #ffffff;
+      background: linear-gradient(180deg, #ffffff 0%, #f3faff 100%);
+      border-radius: 18px;
+      padding: 8px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      box-shadow: 0 4px 12px rgba(31, 86, 138, 0.08);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .food-btn:active {
+      transform: scale(0.94);
+    }
+
+    .food-icon {
+      font-size: 24px;
+      line-height: 1.1;
+    }
+
+    .food-name {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .food-meta {
+      font-size: 10px;
+      font-weight: 700;
+      color: #2b8a5e;
+      background: rgba(38, 194, 129, 0.13);
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    /* Modal / Drawer for Evolution, Events & Care Stats */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 36, 56, 0.45);
+      backdrop-filter: blur(4px);
+      z-index: 50;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 520px;
+      max-height: 84dvh;
+      background: #f7fcff;
+      border-radius: 26px 26px 0 0;
+      padding: 16px 16px 24px;
+      overflow-y: auto;
+      box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid #d8eaf7;
+      padding-bottom: 10px;
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 800;
+    }
+
+    .close-btn {
+      border: none;
+      background: #e3f0fa;
+      color: #23496d;
+      font-size: 13px;
+      font-weight: 800;
+      padding: 6px 12px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+
+    .section-card {
+      background: #ffffff;
+      border: 1.5px solid #e1f0fb;
+      border-radius: 18px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .section-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: #1a446c;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stats-chips {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .stat-chip {
+      background: #f2f9ff;
+      padding: 6px 10px;
+      border-radius: 12px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .pill-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .choice-pill {
+      border: 1.5px solid #cde3f5;
+      background: #ffffff;
+      color: #23496d;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+
+    .choice-pill.active {
+      background: var(--accent-blue);
+      border-color: var(--accent-blue);
+      color: #ffffff;
+    }
+
+    .action-btn-primary {
+      border: none;
+      background: linear-gradient(135deg, #ff6b9d, #ff8e53);
+      color: #ffffff;
+      font-size: 13.5px;
+      font-weight: 800;
+      padding: 10px 14px;
+      border-radius: 14px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(255, 107, 157, 0.3);
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div class="ambient-decor" id="ambient-decor"></div>
+
+    <!-- Top Header & Gauges -->
+    <header class="top-panel">
+      <div class="title-row">
+        <div class="app-title-wrap">
+          <h1 class="app-title">さわれる！QQゴマちゃん 3D</h1>
+          <span class="form-badge" id="form-badge">🍼 ベビー期</span>
+        </div>
+        <div class="top-actions">
+          <button class="icon-btn" id="btn-cry" title="キューキュー鳴く">🔊 キュー♪</button>
+          <button class="icon-btn" id="btn-menu" title="進化・イベント・育成記録">✨ 進化・イベント</button>
+        </div>
+      </div>
+
+      <div class="gauges-grid">
+        <div class="gauge-box">
+          <div class="gauge-label">
+            <span>🐟 まんぷく</span>
+            <span id="fullness-val">75%</span>
+          </div>
+          <div class="gauge-track">
+            <div class="gauge-fill" id="fullness-bar" style="width: 75%; background: #26c281;"></div>
+          </div>
+        </div>
+
+        <div class="gauge-box">
+          <div class="gauge-label">
+            <span>💖 ごきげん</span>
+            <span id="mood-val">80%</span>
+          </div>
+          <div class="gauge-track">
+            <div class="gauge-fill" id="mood-bar" style="width: 80%; background: #ff6b9d;"></div>
+          </div>
+        </div>
+
+        <div class="affection-pill">
+          <span class="lbl">✨ なかよし度</span>
+          <span class="val" id="affection-val">0 pt</span>
+        </div>
+      </div>
+
+      <div class="event-banner" id="event-banner">
+        <span id="event-banner-text"></span>
+        <button class="icon-btn" id="btn-clear-event" style="padding:2px 7px; font-size:11px;">✕</button>
+      </div>
+    </header>
+
+    <!-- Center 3D Gomachan Stage -->
+    <main class="stage-container">
+      <div class="speech-bubble" id="speech-bubble">
+        <span class="status-tag" id="status-tag">元気いっぱい</span>
+        <span class="bubble-text" id="bubble-text">キューキュー♪ 画面のゴマちゃんを触ったり、向きを変えてなでてね！</span>
+      </div>
+
+      <canvas id="gomachan-canvas"></canvas>
+
+      <div style="width: 100%; display: flex; flex-direction: column; align-items: center; z-index: 8;">
+        <div class="cam-hint" id="touch-hint">💡 ゴマちゃんをタッチでなでなで ／ 背景スワイプで360°向き変更</div>
+        <div class="camera-bar">
+          <button class="cam-btn" id="btn-rot-left">◀ 左へ回す</button>
+          <button class="cam-btn" id="btn-cam-reset">🔄 正面</button>
+          <button class="cam-btn" id="btn-belly-roll">🐾 おなかゴロン</button>
+          <button class="cam-btn" id="btn-rot-right">右へ回す ▶</button>
+          <button class="cam-btn" id="btn-toggle-mode">🖐️ なでる優先</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Feeding Panel -->
+    <footer class="bottom-panel">
+      <div class="panel-header">
+        <span>🍽️ ごはんをあげる（お腹が減ったらあげよう）</span>
+        <span id="last-touch-part" style="color:#2b9af3;">部位：どこでもタッチOK</span>
+      </div>
+      <div class="food-grid">
+        <button class="food-btn" data-food="fish">
+          <span class="food-icon">🐟</span>
+          <span class="food-name">新鮮おさかな</span>
+          <span class="food-meta">まんぷく+35</span>
+        </button>
+        <button class="food-btn" data-food="shrimp">
+          <span class="food-icon">🦐</span>
+          <span class="food-name">ぷりぷり甘エビ</span>
+          <span class="food-meta">まんぷく+22 / 愛+6</span>
+        </button>
+        <button class="food-btn" data-food="cake">
+          <span class="food-icon">🧁</span>
+          <span class="food-name">氷のおやつ</span>
+          <span class="food-meta">ごきげん+25</span>
+        </button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Particle overlay -->
+  <div class="particle-layer" id="particle-layer"></div>
+
+  <!-- Evolution, Events & Care Stats Modal -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>✨ 育成きろく・進化・イベント</h2>
+        <button class="close-btn" id="btn-close-modal">とじる</button>
+      </div>
+
+      <!-- Evolution Diagnosis -->
+      <div class="section-card">
+        <h3 class="section-title">🌱 育て方と進化診断</h3>
+        <p id="evo-reason-text" style="margin:0; font-size:12.5px; font-weight:700; color:#34597a;"></p>
+        <button class="action-btn-primary" id="btn-evolve-now">✨ おすすめの姿に進化する！</button>
+        <div class="stats-chips" id="care-stats-grid"></div>
+      </div>
+
+      <!-- Random & Time Simulation Buttons -->
+      <div class="section-card">
+        <h3 class="section-title">🎲 突然イベント＆時間テスト</h3>
+        <div class="pill-grid">
+          <button class="choice-pill" id="btn-random-event">🎲 突然イベント発生（色・声変わり）</button>
+          <button class="choice-pill" id="btn-sim-hungry">⏱️ 4時間経過（おなかを空かせる）</button>
+          <button class="choice-pill" id="btn-sound-toggle">🔊 音声：ON</button>
+        </div>
+      </div>
+
+      <!-- Form Switcher (Preview / Free Select) -->
+      <div class="section-card">
+        <h3 class="section-title">🦭 進化すがた切替（いつでも変身OK）</h3>
+        <div class="pill-grid" id="form-pills"></div>
+      </div>
+
+      <!-- Seasonal Accessory Switcher -->
+      <div class="section-card">
+        <h3 class="section-title">🎄 シーズンイベント・おめかし帽子</h3>
+        <div class="pill-grid" id="accessory-pills"></div>
+      </div>
+
+      <!-- Color & Voice Variants -->
+      <div class="section-card">
+        <h3 class="section-title">🎨 毛色 ＆ 🎵 声変わり切替</h3>
+        <div class="pill-grid" id="color-pills"></div>
+        <div class="pill-grid" id="voice-pills" style="margin-top:4px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

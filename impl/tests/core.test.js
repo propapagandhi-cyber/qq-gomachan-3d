@@ -1,0 +1,118 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createInitialState,
+  applyTimePassage,
+  interactWithPart,
+  feedGomachan,
+  evaluateEvolution,
+  triggerRandomEvent,
+  getStatusSummary
+} from "../src/core.js";
+
+test("createInitialState initializes Gomachan with healthy fullness and mood", () => {
+  const t0 = Date.UTC(2026, 10, 28, 0, 0, 0);
+  const state = createInitialState(t0);
+  assert.equal(state.fullness, 75);
+  assert.equal(state.mood, 80);
+  assert.equal(state.form, "baby");
+  assert.equal(state.colorVariant, "white");
+  assert.equal(state.voiceVariant, "normal");
+});
+
+test("applyTimePassage decreases fullness and mood over hours", () => {
+  const t0 = Date.UTC(2026, 10, 28, 0, 0, 0);
+  const state = createInitialState(t0);
+  const twoHoursLater = t0 + 2 * 60 * 60 * 1000;
+  const next = applyTimePassage(state, twoHoursLater);
+
+  assert.equal(next.fullness, 55); // 75 - 2 * 10
+  assert.equal(next.mood, 64);     // 80 - 2 * 8
+});
+
+test("interactWithPart increases mood, affection, and records body part stats", () => {
+  const t0 = Date.UTC(2026, 10, 28, 0, 0, 0);
+  const state = createInitialState(t0);
+
+  const { state: afterBelly, reaction } = interactWithPart(state, "belly", "stroke", t0 + 1000, 0.1);
+  assert.equal(afterBelly.mood, 90);
+  assert.ok(afterBelly.affection > state.affection);
+  assert.equal(afterBelly.careStats.bellyPets, 1);
+  assert.equal(reaction.rollBelly, true);
+});
+
+test("feedGomachan restores fullness and mood and tracks food category", () => {
+  const t0 = Date.UTC(2026, 10, 28, 0, 0, 0);
+  let state = createInitialState(t0);
+  state.fullness = 25; // Hungry
+
+  const { state: fedState, feedResult } = feedGomachan(state, "fish", t0 + 5000);
+  assert.equal(fedState.fullness, 60); // 25 + 35
+  assert.equal(fedState.careStats.healthyFeeds, 1);
+  assert.equal(feedResult.cryType, "eating");
+});
+
+test("evaluateEvolution branches to angel, delinquent, or chubby based on care style", () => {
+  const base = createInitialState();
+
+  // 1. Loving care -> angel
+  const lovingState = {
+    ...base,
+    affection: 60,
+    careStats: {
+      ...base.careStats,
+      headPets: 12,
+      bellyPets: 8,
+      healthyFeeds: 5
+    }
+  };
+  const evoAngel = evaluateEvolution(lovingState);
+  assert.equal(evoAngel.canEvolve, true);
+  assert.equal(evoAngel.recommendedForm, "angel");
+
+  // 2. Tail pokes + snacks + hunger -> delinquent
+  const wildState = {
+    ...base,
+    affection: 55,
+    careStats: {
+      ...base.careStats,
+      tailPokes: 10,
+      snackFeeds: 6,
+      hungryMinutes: 60
+    }
+  };
+  const evoDelinquent = evaluateEvolution(wildState);
+  assert.equal(evoDelinquent.canEvolve, true);
+  assert.equal(evoDelinquent.recommendedForm, "delinquent");
+
+  // 3. Overfeeding -> chubby
+  const overfedState = {
+    ...base,
+    affection: 55,
+    careStats: {
+      ...base.careStats,
+      healthyFeeds: 6,
+      overfeeds: 5
+    }
+  };
+  const evoChubby = evaluateEvolution(overfedState);
+  assert.equal(evoChubby.canEvolve, true);
+  assert.equal(evoChubby.recommendedForm, "chubby");
+});
+
+test("triggerRandomEvent changes color or voice and sets activeEventBanner", () => {
+  const state = createInitialState();
+  const { state: afterColor } = triggerRandomEvent(state, 0.05);
+  assert.equal(afterColor.colorVariant, "sakura");
+  assert.ok(afterColor.activeEventBanner.includes("さくらピンク"));
+
+  const { state: afterVoice } = triggerRandomEvent(state, 0.65);
+  assert.equal(afterVoice.voiceVariant, "fairy");
+});
+
+test("getStatusSummary reflects hungry state accurately", () => {
+  const state = createInitialState();
+  state.fullness = 20;
+  const summary = getStatusSummary(state);
+  assert.equal(summary.statusTag, "おなかすいた");
+});

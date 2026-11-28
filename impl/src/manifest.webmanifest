@@ -1,0 +1,14 @@
+{
+  "name": "さわれる！QQゴマちゃん 3D",
+  "short_name": "QQゴマちゃん",
+  "description": "3Dのもちもちゴマちゃんを色んな向きから撫でてお世話する育成ゲーム",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#dff4ff",
+  "theme_color": "#dff4ff",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
