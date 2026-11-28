@@ -23,7 +23,7 @@ import {
   encodeBackupCode,
   decodeBackupData
 } from "./storage.js";
-import { GomachanSoundEngine } from "./sound.js";
+import { GomachanSoundEngine } from "./sound.js?v=4";
 import { Gomachan3DScene } from "./gomachan3d.js";
 
 class GomachanApp {
@@ -214,6 +214,14 @@ class GomachanApp {
       this.sound.setMuted(!this.sound.muted);
       btnSoundToggle.textContent = this.sound.muted ? "音声：OFF" : "音声：ON";
     });
+
+    // Voice character audition buttons
+    const btnAudHau = document.getElementById("btn-audition-hau");
+    if (btnAudHau) btnAudHau.addEventListener("click", () => this.sound.playSampleClip("happy_long"));
+    const btnAudBee = document.getElementById("btn-audition-bee");
+    if (btnAudBee) btnAudBee.addEventListener("click", () => this.sound.playSampleClip("sample_bee"));
+    const btnAudSayo = document.getElementById("btn-audition-sayo");
+    if (btnAudSayo) btnAudSayo.addEventListener("click", () => this.sound.playSampleClip("sample_sayo"));
 
     // Data protection & backup controls
     document.getElementById("btn-copy-backup").addEventListener("click", async () => {

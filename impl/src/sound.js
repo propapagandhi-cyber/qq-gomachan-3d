@@ -5,6 +5,8 @@
 
 import { EVOLUTION_FORMS, VOICE_VARIANTS } from "./config.js";
 
+export const AUDIO_VERSION = "v4";
+
 export const VOICE_CLIPS = [
   "cute_short",
   "happy_long",
@@ -57,12 +59,22 @@ export class GomachanSoundEngine {
     if (this.rawBuffers.has(clipId)) {
       return this.rawBuffers.get(clipId);
     }
-    const url = `./audio/${clipId}.mp3`;
-    const p = fetch(url)
+    const url = `./audio/${clipId}.mp3?${AUDIO_VERSION}`;
+    const p = fetch(url, { cache: "no-cache" })
       .then((res) => (res.ok ? res.arrayBuffer() : null))
       .catch(() => null);
     this.rawBuffers.set(clipId, p);
     return p;
+  }
+
+  playSampleClip(clipId) {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+    this.stopActiveVoices();
+    this.getDecodedBuffer(clipId).then((buf) => {
+      if (this.muted || !buf) return;
+      this.playBuffer(buf, { startDelay: 0, rate: 1.0, volume: 0.96, operaVibrato: false });
+    });
   }
 
   ensureContext() {
