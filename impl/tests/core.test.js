@@ -134,7 +134,6 @@ test("normalizeState safely migrates legacy schema v1 saves and invalid fields",
   assert.equal(migrated.mood, 0);
   assert.equal(migrated.form, "baby");
   assert.equal(migrated.colorVariant, "sakura");
-  assert.equal(migrated.renderStyle, "illust");
   assert.equal(migrated.careStats.headPets, 5);
   assert.equal(migrated.careStats.bellyPets, 0);
 });

@@ -13,8 +13,7 @@ import {
   EVOLUTION_FORMS,
   COLOR_VARIANTS,
   VOICE_VARIANTS,
-  SEASON_ACCESSORIES,
-  RENDER_STYLES
+  SEASON_ACCESSORIES
 } from "./core.js";
 import { GomachanSoundEngine } from "./sound.js";
 import { Gomachan3DScene } from "./gomachan3d.js";
@@ -77,7 +76,6 @@ class GomachanApp {
     this.evoReasonText = document.getElementById("evo-reason-text");
     this.btnEvolveNow = document.getElementById("btn-evolve-now");
     this.careStatsGrid = document.getElementById("care-stats-grid");
-    this.btnStyleToggle = document.getElementById("btn-style-toggle");
   }
 
   initAmbientDecor() {
@@ -103,24 +101,12 @@ class GomachanApp {
       const isHungry = this.state.fullness <= 30;
       this.sound.playCry(isHungry ? "hungry" : "happy_long", this.state);
       this.scene.triggerHappyReaction("head", false);
-      this.spawnParticle(window.innerWidth * 0.5, window.innerHeight * 0.42, "キューキュー♪ 🦭");
+      this.spawnParticle(window.innerWidth * 0.5, window.innerHeight * 0.42, "キューキュー♪");
     });
 
     document.getElementById("btn-menu").addEventListener("click", () => {
       this.openModal();
     });
-
-    if (this.btnStyleToggle) {
-      this.btnStyleToggle.addEventListener("click", () => {
-        const nextStyle = this.state.renderStyle === "plush" ? "illust" : "plush";
-        this.state.renderStyle = nextStyle;
-        this.scene.setGameState(this.state);
-        this.saveState();
-        this.renderUI(false);
-        const cfg = RENDER_STYLES[nextStyle];
-        this.setBubbleMessage(`${cfg.shortLabel} に切り替えたキュー♪（${cfg.description}）`);
-      });
-    }
 
     document.getElementById("btn-close-modal").addEventListener("click", () => {
       this.modalBackdrop.classList.remove("open");
@@ -153,7 +139,7 @@ class GomachanApp {
       const targetForm = evo.recommendedForm;
       this.state.form = targetForm;
       const formObj = EVOLUTION_FORMS[targetForm];
-      this.state.activeEventBanner = `🎉 進化イベント：「${formObj.name}」に進化したキュー！`;
+      this.state.activeEventBanner = `進化イベント：「${formObj.name}」に進化したキュー！`;
       this.scene.setGameState(this.state);
       this.sound.playCry(targetForm === "delinquent" ? "delinquent_cool" : "angel_joy", this.state);
       this.saveState();
@@ -185,7 +171,7 @@ class GomachanApp {
     const btnSoundToggle = document.getElementById("btn-sound-toggle");
     btnSoundToggle.addEventListener("click", () => {
       this.sound.setMuted(!this.sound.muted);
-      btnSoundToggle.textContent = this.sound.muted ? "🔇 音声：OFF" : "🔊 音声：ON";
+      btnSoundToggle.textContent = this.sound.muted ? "音声：OFF" : "音声：ON";
     });
   }
 
@@ -201,8 +187,8 @@ class GomachanApp {
     this.setBubbleMessage(reaction.message);
 
     const icons = actionType === "stroke"
-      ? ["💖 なでなで♪", "💕 キュ〜〜♪", "✨ ごきげん+" + reaction.moodDelta]
-      : ["💗 キュー♪", "🎵 " + reaction.partLabel, "💓 +" + reaction.moodDelta];
+      ? ["♥ なでなで♪", "♥ キュ〜〜♪", "★ ごきげん+" + reaction.moodDelta]
+      : ["♥ キュー♪", "♪ " + reaction.partLabel, "♥ +" + reaction.moodDelta];
     const label = icons[Math.floor(Math.random() * icons.length)];
     this.spawnParticle(clientX, clientY, label);
 
@@ -222,7 +208,7 @@ class GomachanApp {
     this.spawnParticle(
       rect.left + rect.width / 2,
       rect.top,
-      `${feedResult.food.icon} もぐもぐ！ まんぷく+${feedResult.fullnessDelta}`
+      `もぐもぐ♪ まんぷく+${feedResult.fullnessDelta}`
     );
 
     this.renderUI(false);
@@ -249,12 +235,7 @@ class GomachanApp {
 
   renderUI(updateBubbleFromStatus = true) {
     const formCfg = EVOLUTION_FORMS[this.state.form] || EVOLUTION_FORMS.baby;
-    this.formBadge.textContent = formCfg.badge;
-
-    if (this.btnStyleToggle) {
-      const styleCfg = RENDER_STYLES[this.state.renderStyle] || RENDER_STYLES.illust;
-      this.btnStyleToggle.textContent = styleCfg.shortLabel;
-    }
+    this.formBadge.textContent = formCfg.badge.replace(/^[^\p{L}\p{N}]+/u, "");
 
     const fullness = Math.round(this.state.fullness);
     const mood = Math.round(this.state.mood);
@@ -296,8 +277,8 @@ class GomachanApp {
     this.evoReasonText.textContent = evo.reason;
     this.btnEvolveNow.disabled = !evo.canEvolve;
     this.btnEvolveNow.textContent = evo.canEvolve
-      ? `✨ 「${EVOLUTION_FORMS[evo.recommendedForm].name}」に進化する！`
-      : "🔒 なかよし度 45pt で進化解放（下でいつでもプレビュー可）";
+      ? `「${EVOLUTION_FORMS[evo.recommendedForm].name}」に進化する！`
+      : "なかよし度 45pt で進化解放（下でいつでもプレビュー可）";
 
     const cs = this.state.careStats || {};
     this.careStatsGrid.innerHTML = "";
@@ -314,25 +295,6 @@ class GomachanApp {
       div.className = "stat-chip";
       div.innerHTML = `<span>${k}</span><span>${v}</span>`;
       this.careStatsGrid.appendChild(div);
-    }
-
-    // Render Style switcher pills (Illustration vs Plush comparison!)
-    const stylePills = document.getElementById("style-pills");
-    if (stylePills) {
-      stylePills.innerHTML = "";
-      Object.values(RENDER_STYLES).forEach((s) => {
-        const btn = document.createElement("button");
-        btn.className = "choice-pill" + (this.state.renderStyle === s.id ? " active" : "");
-        btn.textContent = s.shortLabel + "（" + (s.id === "illust" ? "フラット" : "立体ツヤ") + "）";
-        btn.addEventListener("click", () => {
-          this.state.renderStyle = s.id;
-          this.scene.setGameState(this.state);
-          this.saveState();
-          this.renderUI(false);
-          this.renderModalContent();
-        });
-        stylePills.appendChild(btn);
-      });
     }
 
     // Form switcher pills
@@ -376,7 +338,7 @@ class GomachanApp {
     Object.values(COLOR_VARIANTS).forEach((c) => {
       const btn = document.createElement("button");
       btn.className = "choice-pill" + (this.state.colorVariant === c.id ? " active" : "");
-      btn.textContent = `🎨 ${c.name}`;
+      btn.textContent = c.name;
       btn.addEventListener("click", () => {
         this.state.colorVariant = c.id;
         this.scene.setGameState(this.state);
@@ -393,7 +355,7 @@ class GomachanApp {
     Object.values(VOICE_VARIANTS).forEach((v) => {
       const btn = document.createElement("button");
       btn.className = "choice-pill" + (this.state.voiceVariant === v.id ? " active" : "");
-      btn.textContent = `🎵 ${v.name}`;
+      btn.textContent = v.name;
       btn.addEventListener("click", () => {
         this.state.voiceVariant = v.id;
         this.sound.playCry("cute_short", this.state);

@@ -9,8 +9,7 @@ import {
   EVOLUTION_FORMS,
   COLOR_VARIANTS,
   VOICE_VARIANTS,
-  SEASON_ACCESSORIES,
-  RENDER_STYLES
+  SEASON_ACCESSORIES
 } from "./config.js";
 
 export function clamp(val, min, max) {
@@ -31,7 +30,6 @@ export function createInitialState(nowMs = Date.now()) {
     colorVariant: "white",
     voiceVariant: "normal",
     accessory: seasonAcc,
-    renderStyle: "illust",
     activeEventBanner: seasonAcc !== "none" ? getSeasonalBannerText(seasonAcc) : null,
     careStats: {
       headPets: 0,
@@ -60,7 +58,6 @@ export function normalizeState(raw, nowMs = Date.now()) {
   const colorVariant = COLOR_VARIANTS[raw.colorVariant] ? raw.colorVariant : base.colorVariant;
   const voiceVariant = VOICE_VARIANTS[raw.voiceVariant] ? raw.voiceVariant : base.voiceVariant;
   const accessory = SEASON_ACCESSORIES[raw.accessory] ? raw.accessory : base.accessory;
-  const renderStyle = RENDER_STYLES[raw.renderStyle] ? raw.renderStyle : base.renderStyle;
 
   return {
     ...base,
@@ -74,7 +71,6 @@ export function normalizeState(raw, nowMs = Date.now()) {
     colorVariant,
     voiceVariant,
     accessory,
-    renderStyle,
     activeEventBanner: typeof raw.activeEventBanner === "string" ? raw.activeEventBanner : null,
     careStats: {
       ...base.careStats,
@@ -445,6 +441,5 @@ export {
   EVOLUTION_FORMS,
   COLOR_VARIANTS,
   VOICE_VARIANTS,
-  SEASON_ACCESSORIES,
-  RENDER_STYLES
+  SEASON_ACCESSORIES
 };

@@ -14,15 +14,16 @@
       --bg-top: #cbeeff;
       --bg-mid: #edf9ff;
       --bg-bot: #bce6ff;
-      --card-bg: rgba(255, 255, 255, 0.88);
-      --card-border: rgba(255, 255, 255, 0.96);
-      --text-main: #1d354d;
-      --text-sub: #53718c;
-      --accent-pink: #ff6b9d;
-      --accent-blue: #2b9af3;
+      --card-bg: rgba(255, 255, 255, 0.90);
+      --card-border: rgba(255, 255, 255, 0.98);
+      --line-brown: #3b2212;
+      --text-main: #3b2212;
+      --text-sub: #6b5344;
+      --accent-pink: #ff7aa8;
+      --accent-blue: #46a8f5;
       --accent-green: #26c281;
       --accent-orange: #ff9f43;
-      --shadow-soft: 0 8px 24px rgba(32, 85, 138, 0.12);
+      --shadow-soft: 0 8px 24px rgba(59, 34, 18, 0.08);
     }
 
     * {
@@ -84,16 +85,38 @@
       }
     }
 
+    /* Shared Gomachan-style SVG icon helpers */
+    .goma-svg {
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+
+    .goma-svg-sm {
+      width: 16px;
+      height: 16px;
+    }
+
+    .goma-svg-md {
+      width: 18px;
+      height: 18px;
+    }
+
+    .goma-svg-food {
+      width: 44px;
+      height: 36px;
+    }
+
     /* Top Header & Gauges */
     .top-panel {
       position: relative;
       z-index: 10;
       background: var(--card-bg);
       backdrop-filter: blur(12px);
-      border: 2px solid var(--card-border);
+      border: 2.5px solid #3b2212;
       border-radius: 22px;
       padding: 10px 12px;
-      box-shadow: var(--shadow-soft);
+      box-shadow: 0 5px 0 rgba(59, 34, 18, 0.10);
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -117,7 +140,7 @@
     .app-title {
       font-size: 14.5px;
       font-weight: 800;
-      color: #164066;
+      color: var(--line-brown);
       letter-spacing: 0.01em;
       margin: 0;
       white-space: nowrap;
@@ -125,12 +148,12 @@
 
     .form-badge {
       font-size: 11px;
-      font-weight: 700;
-      background: linear-gradient(135deg, #fff0f6, #ffe0ef);
-      color: #d6336c;
-      padding: 2px 8px;
+      font-weight: 800;
+      background: #fff0f6;
+      color: #c73c6f;
+      padding: 2px 9px;
       border-radius: 999px;
-      border: 1px solid #ffc2dc;
+      border: 1.5px solid var(--line-brown);
       white-space: nowrap;
     }
 
@@ -142,25 +165,25 @@
     }
 
     .icon-btn {
-      border: 1px solid rgba(43, 154, 243, 0.25);
-      background: rgba(255, 255, 255, 0.94);
-      color: var(--text-main);
-      border-radius: 12px;
-      padding: 5px 8px;
+      border: 2px solid var(--line-brown);
+      background: #ffffff;
+      color: var(--line-brown);
+      border-radius: 14px;
+      padding: 4px 9px;
       font-size: 12px;
-      font-weight: 700;
+      font-weight: 800;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 3px;
+      gap: 4px;
       white-space: nowrap;
       flex-shrink: 0;
-      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
-      transition: transform 0.12s ease;
+      box-shadow: 0 2px 0 rgba(59, 34, 18, 0.14);
+      transition: transform 0.1s ease;
     }
 
     .icon-btn:active {
-      transform: scale(0.93);
+      transform: translateY(1.5px) scale(0.96);
     }
 
     .gauges-grid {
@@ -179,14 +202,22 @@
     .gauge-label {
       display: flex;
       justify-content: space-between;
+      align-items: center;
       font-size: 11px;
-      font-weight: 700;
+      font-weight: 800;
       color: var(--text-sub);
     }
 
+    .gauge-label-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
     .gauge-track {
-      height: 10px;
-      background: rgba(29, 53, 77, 0.1);
+      height: 11px;
+      background: #edf5fb;
+      border: 1.5px solid var(--line-brown);
       border-radius: 999px;
       overflow: hidden;
       padding: 1px;
@@ -199,10 +230,10 @@
     }
 
     .affection-pill {
-      background: linear-gradient(135deg, #fff5f8, #ffe8f0);
-      border: 1px solid #ffd0e0;
+      background: #fff5f8;
+      border: 1.5px solid var(--line-brown);
       border-radius: 14px;
-      padding: 4px 8px;
+      padding: 3px 8px;
       text-align: center;
       display: flex;
       flex-direction: column;
@@ -211,22 +242,26 @@
 
     .affection-pill .lbl {
       font-size: 10px;
-      font-weight: 700;
-      color: #c2416d;
+      font-weight: 800;
+      color: #b5456c;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
     }
 
     .affection-pill .val {
       font-size: 13.5px;
       font-weight: 800;
-      color: #e63973;
+      color: var(--line-brown);
     }
 
     /* Event Banner */
     .event-banner {
       display: none;
-      background: linear-gradient(90deg, #fff4d6, #ffe8f5);
-      border: 1px solid #ffd480;
-      color: #7c4d00;
+      background: #fff6dc;
+      border: 1.5px solid var(--line-brown);
+      color: var(--line-brown);
       font-size: 11.5px;
       font-weight: 700;
       padding: 5px 10px;
@@ -272,12 +307,12 @@
       position: relative;
       z-index: 8;
       margin-top: 4px;
-      background: rgba(255, 255, 255, 0.94);
-      border: 2px solid #ffffff;
+      background: rgba(255, 255, 255, 0.96);
+      border: 2.5px solid var(--line-brown);
       border-radius: 20px;
       padding: 7px 13px;
       max-width: 96%;
-      box-shadow: 0 6px 20px rgba(25, 82, 133, 0.14);
+      box-shadow: 0 4px 0 rgba(59, 34, 18, 0.10);
       display: flex;
       align-items: center;
       gap: 8px;
@@ -302,7 +337,7 @@
     .bubble-text {
       font-size: 12.5px;
       font-weight: 700;
-      color: var(--text-main);
+      color: var(--line-brown);
       line-height: 1.35;
     }
 
@@ -317,23 +352,27 @@
 
     .touch-particle {
       position: absolute;
-      font-size: 20px;
+      font-size: 19px;
       font-weight: 800;
+      color: var(--line-brown);
+      background: rgba(255, 255, 255, 0.92);
+      border: 2px solid var(--line-brown);
+      padding: 2px 10px;
+      border-radius: 999px;
       pointer-events: none;
       transform: translate(-50%, -50%);
       animation: floatUp 1.05s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-      text-shadow: 0 3px 8px rgba(255, 107, 157, 0.32);
       white-space: nowrap;
     }
 
     @keyframes floatUp {
       0% {
         opacity: 1;
-        transform: translate(-50%, -50%) scale(0.65);
+        transform: translate(-50%, -50%) scale(0.7);
       }
       35% {
         opacity: 1;
-        transform: translate(-50%, -95%) scale(1.12);
+        transform: translate(-50%, -95%) scale(1.08);
       }
       100% {
         opacity: 0;
@@ -345,40 +384,20 @@
       width: 100%;
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      justify-content: center;
       z-index: 8;
-      padding: 0 2px;
+      padding: 0 4px 2px;
       pointer-events: none;
     }
 
     .cam-hint {
-      font-size: 10.5px;
-      font-weight: 700;
-      color: #3a6082;
-      text-shadow: 0 1px 2px rgba(255, 255, 255, 0.9);
-      line-height: 1.25;
-    }
-
-    .style-toggle-chip {
-      pointer-events: auto;
-      border: 1.5px solid rgba(255, 255, 255, 0.95);
-      background: rgba(255, 255, 255, 0.86);
-      backdrop-filter: blur(8px);
-      color: #1f4c75;
       font-size: 11px;
-      font-weight: 800;
-      padding: 5px 10px;
+      font-weight: 700;
+      color: #4f3a2c;
+      background: rgba(255, 255, 255, 0.72);
+      padding: 3px 11px;
       border-radius: 999px;
-      cursor: pointer;
-      white-space: nowrap;
-      flex-shrink: 0;
-      box-shadow: 0 3px 10px rgba(26, 82, 134, 0.12);
-      transition: transform 0.12s ease;
-    }
-
-    .style-toggle-chip:active {
-      transform: scale(0.93);
+      line-height: 1.25;
     }
 
     /* Bottom Dock: Feeding Controls */
@@ -387,10 +406,10 @@
       z-index: 10;
       background: var(--card-bg);
       backdrop-filter: blur(12px);
-      border: 2px solid var(--card-border);
+      border: 2.5px solid var(--line-brown);
       border-radius: 24px;
       padding: 10px 12px;
-      box-shadow: var(--shadow-soft);
+      box-shadow: 0 5px 0 rgba(59, 34, 18, 0.10);
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -414,40 +433,36 @@
     }
 
     .food-btn {
-      border: 2px solid #ffffff;
-      background: linear-gradient(180deg, #ffffff 0%, #f3faff 100%);
+      border: 2px solid var(--line-brown);
+      background: #ffffff;
       border-radius: 18px;
-      padding: 8px 6px;
+      padding: 7px 6px 8px;
       cursor: pointer;
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 3px;
-      box-shadow: 0 4px 12px rgba(31, 86, 138, 0.08);
-      transition: transform 0.12s ease, box-shadow 0.12s ease;
+      gap: 4px;
+      box-shadow: 0 3px 0 rgba(59, 34, 18, 0.13);
+      transition: transform 0.1s ease;
     }
 
     .food-btn:active {
-      transform: scale(0.94);
-    }
-
-    .food-icon {
-      font-size: 24px;
-      line-height: 1.1;
+      transform: translateY(2px) scale(0.96);
     }
 
     .food-name {
       font-size: 11.5px;
       font-weight: 800;
-      color: var(--text-main);
+      color: var(--line-brown);
       white-space: nowrap;
     }
 
     .food-meta {
       font-size: 10px;
-      font-weight: 700;
-      color: #2b8a5e;
-      background: rgba(38, 194, 129, 0.13);
+      font-weight: 800;
+      color: #2b7a55;
+      background: #e7f9f0;
+      border: 1px solid #bce8d2;
       padding: 1px 6px;
       border-radius: 999px;
       white-space: nowrap;
@@ -457,7 +472,7 @@
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(15, 36, 56, 0.45);
+      background: rgba(59, 34, 18, 0.38);
       backdrop-filter: blur(4px);
       z-index: 50;
       display: none;
@@ -474,10 +489,11 @@
       max-width: 520px;
       max-height: 84dvh;
       background: #f7fcff;
+      border-top: 3px solid var(--line-brown);
       border-radius: 26px 26px 0 0;
       padding: 16px 16px 24px;
       overflow-y: auto;
-      box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.2);
+      box-shadow: 0 -8px 32px rgba(0, 0, 0, 0.18);
       display: flex;
       flex-direction: column;
       gap: 14px;
@@ -487,7 +503,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 1px solid #d8eaf7;
+      border-bottom: 1.5px solid #d8eaf7;
       padding-bottom: 10px;
     }
 
@@ -495,22 +511,23 @@
       margin: 0;
       font-size: 16px;
       font-weight: 800;
+      color: var(--line-brown);
     }
 
     .close-btn {
-      border: none;
-      background: #e3f0fa;
-      color: #23496d;
-      font-size: 13px;
+      border: 2px solid var(--line-brown);
+      background: #ffffff;
+      color: var(--line-brown);
+      font-size: 12.5px;
       font-weight: 800;
-      padding: 6px 12px;
+      padding: 5px 12px;
       border-radius: 999px;
       cursor: pointer;
     }
 
     .section-card {
       background: #ffffff;
-      border: 1.5px solid #e1f0fb;
+      border: 2px solid var(--line-brown);
       border-radius: 18px;
       padding: 12px;
       display: flex;
@@ -521,7 +538,7 @@
     .section-title {
       font-size: 13.5px;
       font-weight: 800;
-      color: #1a446c;
+      color: var(--line-brown);
       margin: 0;
       display: flex;
       align-items: center;
@@ -537,6 +554,7 @@
 
     .stat-chip {
       background: #f2f9ff;
+      border: 1px solid #d5e8f7;
       padding: 6px 10px;
       border-radius: 12px;
       font-weight: 700;
@@ -551,9 +569,9 @@
     }
 
     .choice-pill {
-      border: 1.5px solid #cde3f5;
+      border: 1.8px solid var(--line-brown);
       background: #ffffff;
-      color: #23496d;
+      color: var(--line-brown);
       font-size: 12px;
       font-weight: 700;
       padding: 6px 11px;
@@ -563,26 +581,25 @@
 
     .choice-pill.active {
       background: var(--accent-blue);
-      border-color: var(--accent-blue);
       color: #ffffff;
     }
 
     .action-btn-primary {
-      border: none;
-      background: linear-gradient(135deg, #ff6b9d, #ff8e53);
+      border: 2px solid var(--line-brown);
+      background: #ff8fb3;
       color: #ffffff;
       font-size: 13px;
       font-weight: 800;
       padding: 10px 14px;
       border-radius: 14px;
       cursor: pointer;
-      box-shadow: 0 4px 12px rgba(255, 107, 157, 0.3);
-      transition: opacity 0.15s ease;
+      box-shadow: 0 3px 0 rgba(59, 34, 18, 0.16);
     }
 
     .action-btn-primary:disabled {
-      background: #c7d8e8;
-      color: #567089;
+      background: #e1ecf5;
+      color: #6b5344;
+      border-color: #b8c9d9;
       box-shadow: none;
       cursor: not-allowed;
     }
@@ -597,18 +614,43 @@
       <div class="title-row">
         <div class="app-title-wrap">
           <h1 class="app-title">QQゴマちゃん 3D</h1>
-          <span class="form-badge" id="form-badge">🍼 ベビー期</span>
+          <span class="form-badge" id="form-badge">ベビー期</span>
         </div>
         <div class="top-actions">
-          <button class="icon-btn" id="btn-cry" title="キューキュー鳴く">🔊 キュー♪</button>
-          <button class="icon-btn" id="btn-menu" title="進化・イベント・育成記録">✨ 進化・設定</button>
+          <button class="icon-btn" id="btn-cry" title="キューキュー鳴く">
+            <!-- Gomachan-style hand-drawn note SVG -->
+            <svg class="goma-svg goma-svg-sm" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <path d="M13 22V8L25 6V19" stroke="#3b2212" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+              <ellipse cx="9.5" cy="23" rx="4.5" ry="3.5" fill="#ff9cc2" stroke="#3b2212" stroke-width="2.8"/>
+              <ellipse cx="21.5" cy="20" rx="4.5" ry="3.5" fill="#ff9cc2" stroke="#3b2212" stroke-width="2.8"/>
+            </svg>
+            <span>キュー♪</span>
+          </button>
+          <button class="icon-btn" id="btn-menu" title="進化・イベント・育成記録">
+            <!-- Gomachan-style hand-drawn star SVG -->
+            <svg class="goma-svg goma-svg-sm" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <path d="M16 4L19.6 11.4L27.6 12.5L21.8 18.1L23.2 26L16 22.2L8.8 26L10.2 18.1L4.4 12.5L12.4 11.4L16 4Z"
+                    fill="#ffe066" stroke="#3b2212" stroke-width="2.8" stroke-linejoin="round"/>
+            </svg>
+            <span>進化・設定</span>
+          </button>
         </div>
       </div>
 
       <div class="gauges-grid">
         <div class="gauge-box">
           <div class="gauge-label">
-            <span>🐟 まんぷく</span>
+            <span class="gauge-label-left">
+              <!-- Mini Gomachan-style fish SVG -->
+              <svg class="goma-svg goma-svg-sm" viewBox="0 0 36 26" fill="none" aria-hidden="true">
+                <path d="M25 13C25 18.2 19.5 21.5 13 21.5C7 21.5 3 17.5 3 13C3 8.5 7 4.5 13 4.5C19.5 4.5 25 7.8 25 13Z"
+                      fill="#8ed4ff" stroke="#3b2212" stroke-width="2.6"/>
+                <path d="M24 13L32 7.5C33 10.5 33 15.5 32 18.5L24 13Z"
+                      fill="#8ed4ff" stroke="#3b2212" stroke-width="2.6" stroke-linejoin="round"/>
+                <circle cx="9.5" cy="11.5" r="2" fill="#3b2212"/>
+              </svg>
+              <span>まんぷく</span>
+            </span>
             <span id="fullness-val">75%</span>
           </div>
           <div class="gauge-track">
@@ -618,7 +660,14 @@
 
         <div class="gauge-box">
           <div class="gauge-label">
-            <span>💖 ごきげん</span>
+            <span class="gauge-label-left">
+              <!-- Mini Gomachan-style plump heart SVG -->
+              <svg class="goma-svg goma-svg-sm" viewBox="0 0 32 30" fill="none" aria-hidden="true">
+                <path d="M16 26C16 26 4 19 4 11C4 6.8 7.2 4 11 4C13.4 4 15.1 5.3 16 7C16.9 5.3 18.6 4 21 4C24.8 4 28 6.8 28 11C28 19 16 26 16 26Z"
+                      fill="#ff8db8" stroke="#3b2212" stroke-width="2.8" stroke-linejoin="round"/>
+              </svg>
+              <span>ごきげん</span>
+            </span>
             <span id="mood-val">80%</span>
           </div>
           <div class="gauge-track">
@@ -627,7 +676,13 @@
         </div>
 
         <div class="affection-pill">
-          <span class="lbl">✨ なかよし度</span>
+          <span class="lbl">
+            <svg class="goma-svg" style="width:12px;height:12px;" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <path d="M16 4L19.6 11.4L27.6 12.5L21.8 18.1L23.2 26L16 22.2L8.8 26L10.2 18.1L4.4 12.5L12.4 11.4L16 4Z"
+                    fill="#ffe066" stroke="#3b2212" stroke-width="3" stroke-linejoin="round"/>
+            </svg>
+            <span>なかよし度</span>
+          </span>
           <span class="val" id="affection-val">0 pt</span>
         </div>
       </div>
@@ -648,30 +703,81 @@
       <canvas id="gomachan-canvas"></canvas>
 
       <div class="stage-footer-row">
-        <div class="cam-hint" id="touch-hint">💡 体なで＝ぷにぷに / 背景＝360°回転 / 2回タップ＝ヘソ天</div>
-        <button class="style-toggle-chip" id="btn-style-toggle" title="イラスト風とぬいぐるみ風を切り替え">🎨 イラスト風</button>
+        <div class="cam-hint" id="touch-hint">体なで＝ぷにぷに ／ 背景ドラッグ＝360°回転 ／ 2回タップ＝ヘソ天</div>
       </div>
     </main>
 
     <!-- Bottom Feeding Panel -->
     <footer class="bottom-panel">
       <div class="panel-header">
-        <span>🍽️ ごはんをあげる</span>
-        <span id="last-touch-part" style="color:#2b9af3;">部位：どこでもタッチOK</span>
+        <span>ごはんをあげる</span>
+        <span id="last-touch-part" style="color:#2b85cf;">部位：どこでもタッチOK</span>
       </div>
       <div class="food-grid">
         <button class="food-btn" data-food="fish">
-          <span class="food-icon">🐟</span>
+          <!-- Gomachan-style cute plump fish SVG (#3b2212 bold rounded line + flat pastel blue) -->
+          <svg class="goma-svg goma-svg-food" viewBox="0 0 72 52" fill="none" aria-hidden="true">
+            <!-- Tail fin -->
+            <path d="M47 26L63 14C66 19.5 66 32.5 63 38L47 26Z"
+                  fill="#8ed4ff" stroke="#3b2212" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Dorsal fin -->
+            <path d="M26 11C30 4.5 39 5.5 41 12"
+                  fill="#8ed4ff" stroke="#3b2212" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Plump fish body -->
+            <path d="M51 26C51 36.8 40.5 43.5 27.5 43.5C15 43.5 7 35.8 7 26C7 16.2 15 8.5 27.5 8.5C40.5 8.5 51 15.2 51 26Z"
+                  fill="#a6dfff" stroke="#3b2212" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Soft white belly patch -->
+            <path d="M14 33C20 39 34 39.5 42 34.5" stroke="#ffffff" stroke-width="4.5" stroke-linecap="round" opacity="0.8"/>
+            <!-- Gill curve -->
+            <path d="M27 17.5C29.5 22 29.5 30 27 34.5" stroke="#3b2212" stroke-width="3.2" stroke-linecap="round"/>
+            <!-- Cute Gomachan-style donut eye -->
+            <circle cx="17.5" cy="23.5" r="4.2" fill="#3b2212"/>
+            <circle cx="17.5" cy="23.5" r="1.7" fill="#ffffff"/>
+          </svg>
           <span class="food-name">新鮮おさかな</span>
           <span class="food-meta">まんぷく+35</span>
         </button>
+
         <button class="food-btn" data-food="shrimp">
-          <span class="food-icon">🦐</span>
+          <!-- Gomachan-style cute curled sweet shrimp SVG (#3b2212 bold rounded line + flat pastel coral) -->
+          <svg class="goma-svg goma-svg-food" viewBox="0 0 72 52" fill="none" aria-hidden="true">
+            <!-- Little whiskers -->
+            <path d="M18 19C12 15 9 12 7 9" stroke="#3b2212" stroke-width="3" stroke-linecap="round"/>
+            <path d="M16 24C10 23 7 21 5 19" stroke="#3b2212" stroke-width="3" stroke-linecap="round"/>
+            <!-- Tail fan -->
+            <path d="M47 36L59 32C62 36 60 43 54 45L45 41Z"
+                  fill="#ff7262" stroke="#3b2212" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Plump curled shrimp body -->
+            <path d="M22 14C34 7 52 10 56 22C59 31 53 41 43 42C36 42.5 32 38 33 32C34 27 38 26 39 22C39.5 19 35 17 31 19C28 20.5 27 25 22 27C16.5 29 12 24 14 18.5C15.5 15 18.5 15.5 22 14Z"
+                  fill="#ffa38f" stroke="#3b2212" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Cute white shrimp stripes -->
+            <path d="M35 12C37 16 37.5 19 36 22" stroke="#fff6f2" stroke-width="4" stroke-linecap="round"/>
+            <path d="M46 15C46 19.5 45 23 42.5 26" stroke="#fff6f2" stroke-width="4" stroke-linecap="round"/>
+            <path d="M51 26C48 29 45 31 41.5 31.5" stroke="#fff6f2" stroke-width="4" stroke-linecap="round"/>
+            <!-- Cute eye dot -->
+            <circle cx="21" cy="20.5" r="2.8" fill="#3b2212"/>
+            <circle cx="20.4" cy="19.8" r="1" fill="#ffffff"/>
+          </svg>
           <span class="food-name">ぷりぷり甘エビ</span>
           <span class="food-meta">まんぷく+22 / 愛+6</span>
         </button>
+
         <button class="food-btn" data-food="cake">
-          <span class="food-icon">🧁</span>
+          <!-- Gomachan-style cute shaved-ice dessert SVG (#3b2212 bold rounded line + flat pastel colors) -->
+          <svg class="goma-svg goma-svg-food" viewBox="0 0 72 52" fill="none" aria-hidden="true">
+            <!-- Fluffy white shaved ice dome -->
+            <path d="M16 30C16 17 25 10 36 10C47 10 56 17 56 30Z"
+                  fill="#ffffff" stroke="#3b2212" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Strawberry pink syrup wave -->
+            <path d="M19 24C21 15 28 10 36 10C44 10 51 15 53 24C49 27 45 22.5 41 25C37 27.5 34 22.5 30 25C26 27.5 22 26 19 24Z"
+                  fill="#ffa6c9" stroke="#3b2212" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Pastel blue dessert cup -->
+            <path d="M14 29H58L52 44C51 46 49 47 46.5 47H25.5C23 47 21 46 20 44L14 29Z"
+                  fill="#b5e5ff" stroke="#3b2212" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round"/>
+            <!-- Cherry stem & cherry on top -->
+            <path d="M36 7C37 4 40 3 42.5 4" stroke="#3b2212" stroke-width="3" stroke-linecap="round"/>
+            <circle cx="36" cy="9.5" r="5" fill="#ff6b81" stroke="#3b2212" stroke-width="3.4"/>
+          </svg>
           <span class="food-name">氷のおやつ</span>
           <span class="food-meta">ごきげん+25</span>
         </button>
@@ -686,49 +792,43 @@
   <div class="modal-backdrop" id="modal-backdrop">
     <div class="modal-sheet">
       <div class="modal-header">
-        <h2>✨ 育成きろく・進化・設定</h2>
+        <h2>育成きろく・進化・設定</h2>
         <button class="close-btn" id="btn-close-modal">とじる</button>
-      </div>
-
-      <!-- Visual Style Comparison Switcher -->
-      <div class="section-card">
-        <h3 class="section-title">🖌️ ゴマちゃんの質感スタイル（見比べOK）</h3>
-        <div class="pill-grid" id="style-pills"></div>
       </div>
 
       <!-- Evolution Diagnosis -->
       <div class="section-card">
-        <h3 class="section-title">🌱 育て方と進化診断</h3>
-        <p id="evo-reason-text" style="margin:0; font-size:12.5px; font-weight:700; color:#34597a;"></p>
-        <button class="action-btn-primary" id="btn-evolve-now">✨ おすすめの姿に進化する！</button>
+        <h3 class="section-title">育て方と進化診断</h3>
+        <p id="evo-reason-text" style="margin:0; font-size:12.5px; font-weight:700; color:#5a4132;"></p>
+        <button class="action-btn-primary" id="btn-evolve-now">おすすめの姿に進化する！</button>
         <div class="stats-chips" id="care-stats-grid"></div>
       </div>
 
       <!-- Random & Time Simulation Buttons -->
       <div class="section-card">
-        <h3 class="section-title">🎲 突然イベント＆時間テスト</h3>
+        <h3 class="section-title">突然イベント＆時間テスト</h3>
         <div class="pill-grid">
-          <button class="choice-pill" id="btn-random-event">🎲 突然イベント発生（色・声変わり）</button>
-          <button class="choice-pill" id="btn-sim-hungry">⏱️ 4時間経過（おなかを空かせる）</button>
-          <button class="choice-pill" id="btn-sound-toggle">🔊 音声：ON</button>
+          <button class="choice-pill" id="btn-random-event">突然イベント発生（色・声変わり）</button>
+          <button class="choice-pill" id="btn-sim-hungry">4時間経過（おなかを空かせる）</button>
+          <button class="choice-pill" id="btn-sound-toggle">音声：ON</button>
         </div>
       </div>
 
       <!-- Form Switcher (Preview / Free Select) -->
       <div class="section-card">
-        <h3 class="section-title">🦭 進化すがた切替（いつでも変身OK）</h3>
+        <h3 class="section-title">進化すがた切替（いつでも変身OK）</h3>
         <div class="pill-grid" id="form-pills"></div>
       </div>
 
       <!-- Seasonal Accessory Switcher -->
       <div class="section-card">
-        <h3 class="section-title">🎄 シーズンイベント・おめかし帽子</h3>
+        <h3 class="section-title">シーズンイベント・おめかし帽子</h3>
         <div class="pill-grid" id="accessory-pills"></div>
       </div>
 
       <!-- Color & Voice Variants -->
       <div class="section-card">
-        <h3 class="section-title">🎨 毛色 ＆ 🎵 声変わり切替</h3>
+        <h3 class="section-title">毛色 ＆ 声変わり切替</h3>
         <div class="pill-grid" id="color-pills"></div>
         <div class="pill-grid" id="voice-pills" style="margin-top:4px;"></div>
       </div>

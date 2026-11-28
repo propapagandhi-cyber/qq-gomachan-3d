@@ -238,18 +238,3 @@ export const SEASON_ACCESSORIES = {
   ribbon: { id: "ribbon", name: "🎀 おめかしピンクリボン" },
   crown: { id: "crown", name: "👑 なかよしキング王冠" }
 };
-
-export const RENDER_STYLES = {
-  illust: {
-    id: "illust",
-    name: "イラスト風（フラット）",
-    shortLabel: "🎨 イラスト風",
-    description: "参照イラストに忠実な真っ白ボディ＋くっきり焦げ茶輪郭線"
-  },
-  plush: {
-    id: "plush",
-    name: "ぬいぐるみ風（立体ツヤ）",
-    shortLabel: "🧸 ぬいぐるみ風",
-    description: "イラストの可愛さにふんわり立体陰影とやわらかな毛並みツヤを追加"
-  }
-};

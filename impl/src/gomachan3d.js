@@ -139,49 +139,47 @@ function mat4InvertAffine(m) {
 /**
  * Maps a unit sphere point (ux, uy, uz) to the unified mochi Gomachan body:
  * - Soft rounded dome head (+Z) with plump, gently curving back tapering smoothly to the tail (-Z)
- * - Signature chubby lower cheek puff ("下ぶくれ") below subtle temple indent
- * - Flat resting mochi belly at bottom (y ~ -0.39)
+ * - Plump, softly ROUNDED mochi cheeks (zero sharp/triangular corners from any angle!)
+ * - Softly flattened resting mochi belly at bottom (y ~ -0.39) with smooth rounded underside transition
  */
 function deformMochiBodyPoint(ux, uy, uz) {
-  let z = uz * 1.06;
+  let z = uz * 1.05;
 
   // s goes from 0 (tail tip at -Z) to 1 (front face at +Z)
   const s = Math.max(0, Math.min(1, (uz + 1.0) * 0.5));
 
-  // Smooth plump dome silhouette instead of a sharp cone:
-  // Wide and rounded across the head/mid-back, gently curving down into the tail root.
-  const backWidthCurve = 0.25 + 0.75 * Math.pow(s, 0.36);
+  // Smooth plump dome silhouette: wide and softly rounded across head & mid-back, tapering gently to tail root.
+  const backWidthCurve = 0.25 + 0.75 * Math.pow(s, 0.38);
   const midBackPlump = 1.0 + 0.08 * Math.sin(s * Math.PI);
   const backHeightCurve = 0.20 + 0.80 * Math.pow(s, 0.42);
 
-  let x = ux * 0.82 * backWidthCurve * midBackPlump;
+  let x = ux * 0.84 * backWidthCurve * midBackPlump;
   let y = uy * 0.67 * backHeightCurve;
 
-  // Gentle rounded dome arch over forehead & upper back (matches illustration's soft curve)
+  // Gentle rounded dome arch over forehead & upper back
   if (uy > 0) {
     const domeArch = Math.sin(Math.pow(s, 0.78) * Math.PI);
     y += 0.125 * domeArch * Math.pow(uy, 0.85);
   }
 
-  // Flatten the resting bottom belly softly like a mochi seal lying down
-  if (y < -0.14) {
-    const t = (-0.14 - y) / 0.36;
-    y = -0.14 - 0.25 * Math.tanh(t * 1.25);
+  // Broad, ultra-smooth round mochi cheeks (soft wide bell curve — no sharp kink or triangular peak!)
+  const cheekZoneZ = Math.exp(-Math.pow((uz - 0.36) / 0.58, 2));
+  const cheekZoneY = Math.exp(-Math.pow((uy + 0.18) / 0.52, 2));
+  const cheekPuff = 1.0 + 0.12 * cheekZoneZ * cheekZoneY;
+  x *= cheekPuff;
+
+  // Softly flatten the resting bottom belly with a wide, pillowy rounded corner into the cheeks
+  if (y < -0.18) {
+    const t = (-0.18 - y) / 0.44;
+    y = -0.18 - 0.22 * Math.tanh(t * 1.05);
+    // Gently tuck width inward near the very bottom contact curve so the cheek rounds smoothly into the belly
+    const underTuck = Math.max(0, (-0.28 - y) / 0.14);
+    x *= 1.0 - 0.06 * underTuck * underTuck;
   }
 
-  // Signature chubby lower cheeks ("むにっ" puff on the front lower sides)
-  const cheekZoneZ = Math.exp(-Math.pow((uz - 0.44) / 0.44, 2));
-  const cheekZoneY = Math.exp(-Math.pow((uy + 0.28) / 0.33, 2));
-  const cheekPuff = 1.0 + 0.24 * cheekZoneZ * cheekZoneY;
-
-  // Subtle temple curve above cheeks so forehead rounds cleanly into chubby cheeks
-  const templeZoneY = Math.exp(-Math.pow((uy - 0.16) / 0.26, 2));
-  const templeIndent = 1.0 - 0.075 * cheekZoneZ * templeZoneY;
-  x *= cheekPuff * templeIndent;
-
-  // Gentle softness at the front face so facial features hug a cute pillowy curve
-  if (z > 0.62) {
-    z = 0.62 + (z - 0.62) * 0.66;
+  // Gentle pillowy curve at the front face
+  if (z > 0.64) {
+    z = 0.64 + (z - 0.64) * 0.72;
   }
 
   // Lift tail root slightly so the bifurcated tail sits jauntily off the ground
@@ -800,14 +798,12 @@ const FRAGMENT_SHADER_SRC = `
   varying vec3 vWorldNormal;
 
   uniform vec3 uColor;
-  uniform vec3 uCameraPos;
-  uniform float uMaterialType; // 0: Body/Toon, 1: Flat Feature/Outline, 2: Soft Ground Shadow
-  uniform float uRenderStyle;  // 0: Illustration-faithful Flat Toon, 1: Soft Plush 3D Toon
+  uniform float uMaterialType; // 0: Clean Illustration Toon Body, 1: Flat Feature/Outline, 2: Soft Ground Shadow
 
   void main() {
     if (uMaterialType > 1.5) {
       // Soft translucent sky-blue ground shadow
-      gl_FragColor = vec4(uColor, 0.48);
+      gl_FragColor = vec4(uColor, 0.45);
       return;
     }
     if (uMaterialType > 0.5) {
@@ -816,40 +812,15 @@ const FRAGMENT_SHADER_SRC = `
       return;
     }
 
+    // Illustration-Faithful Toon: crisp pure white like spec/reference_gomachan.png
+    // with only a whisper-soft tint on the underside so 3D rotation stays readable.
     vec3 N = normalize(vWorldNormal);
-    vec3 V = normalize(uCameraPos - vWorldPos);
     vec3 L = normalize(vec3(-0.35, 0.86, 0.52));
     float ndotl = dot(N, L);
-
-    if (uRenderStyle < 0.5) {
-      // STYLE 0: Illustration-Faithful Toon (crisp pure white like spec/reference_gomachan.png)
-      float shade = smoothstep(-0.58, -0.22, ndotl);
-      vec3 shadowCol = uColor * vec3(0.96, 0.972, 0.992);
-      vec3 col = mix(shadowCol, uColor, shade);
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-    } else {
-      // STYLE 1: Soft Plush 3D Toon (distinctive soft 3D volume, pastel lavender-blue shadows, velvet rim & sheen)
-      float wrapDiff = clamp((ndotl + 0.35) / 1.35, 0.0, 1.0);
-      float band1 = smoothstep(0.18, 0.58, wrapDiff);
-      float band2 = smoothstep(0.62, 0.94, wrapDiff);
-      vec3 deepShadow = uColor * vec3(0.78, 0.85, 0.94);
-      vec3 midTone = uColor * vec3(0.93, 0.955, 0.99);
-      vec3 brightTone = min(vec3(1.0), uColor * vec3(1.03, 1.025, 1.02));
-
-      vec3 col = mix(deepShadow, midTone, band1);
-      col = mix(col, brightTone, band2);
-
-      // Soft warm ambient bounce from below + plush velvet rim glow
-      float fresnel = pow(1.0 - max(0.0, dot(N, V)), 2.2);
-      col += vec3(0.13, 0.16, 0.20) * fresnel;
-
-      // Gentle mochi-plush highlight on forehead & curved back
-      vec3 H = normalize(L + V);
-      float spec = pow(max(0.0, dot(N, H)), 14.0) * 0.16;
-      col += vec3(spec);
-
-      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
-    }
+    float shade = smoothstep(-0.58, -0.22, ndotl);
+    vec3 shadowCol = uColor * vec3(0.96, 0.972, 0.992);
+    vec3 col = mix(shadowCol, uColor, shade);
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }
 `;
 
@@ -909,8 +880,7 @@ export class Gomachan3DScene {
       mood: 80,
       form: "baby",
       colorVariant: "white",
-      accessory: "none",
-      renderStyle: "illust"
+      accessory: "none"
     };
 
     // Reusable matrix buffers for zero-GC rendering loop
@@ -977,9 +947,7 @@ export class Gomachan3DScene {
       uTouchStrength: gl.getUniformLocation(prog, "uTouchStrength"),
       uOutlineExpand: gl.getUniformLocation(prog, "uOutlineExpand"),
       uColor: gl.getUniformLocation(prog, "uColor"),
-      uCameraPos: gl.getUniformLocation(prog, "uCameraPos"),
-      uMaterialType: gl.getUniformLocation(prog, "uMaterialType"),
-      uRenderStyle: gl.getUniformLocation(prog, "uRenderStyle")
+      uMaterialType: gl.getUniformLocation(prog, "uMaterialType")
     };
 
     // Pre-build all high-cuteness procedural 3D meshes once at startup
@@ -1502,11 +1470,8 @@ export class Gomachan3DScene {
     const camPos = this.getCameraPosition();
     mat4LookAtInto(this._viewMat, camPos, [0, 0.02, -0.05], [0, 1, 0]);
 
-    const isPlush = this.gameState.renderStyle === "plush";
     gl.uniformMatrix4fv(this.uniforms.uProjection, false, this._projMat);
     gl.uniformMatrix4fv(this.uniforms.uView, false, this._viewMat);
-    gl.uniform3fv(this.uniforms.uCameraPos, camPos);
-    gl.uniform1f(this.uniforms.uRenderStyle, isPlush ? 1.0 : 0.0);
     gl.uniform3fv(this.uniforms.uTouchPoint, this.touchPoint);
     gl.uniform1f(
       this.uniforms.uTouchStrength,
@@ -1533,7 +1498,7 @@ export class Gomachan3DScene {
     const isAngel = this.gameState.form === "angel";
     const isChubby = this.gameState.form === "chubby";
 
-    const outlineW = isPlush ? 0.030 : 0.036;
+    const outlineW = 0.036;
 
     const flipperFlap = isHappy || Math.abs(this.bellyRollAmount) > 1.0
       ? Math.sin(this.time * 17) * 0.24
