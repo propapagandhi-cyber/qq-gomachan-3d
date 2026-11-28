@@ -1,13 +1,16 @@
-// Pure WebGL 3D Engine & Procedural 3D Gomachan Renderer
-// Zero external dependencies. Supports:
-// - 360-degree orbit camera (azimuth, elevation, zoom)
-// - Exact 3D Ray-Ellipsoid intersection for body part picking (head, face, belly, back, tail)
-// - Soft-body "puni-puni" spring deformation at the touched 3D point
-// - Breathing, blinking, happy/sad eyes, rolling on back (belly rub), eating 3D food, and evolution/seasonal 3D props
+// Pure WebGL 3D Engine & Toon-Outlined 3D Gomachan Renderer
+// Faithfully reproduces the reference illustration:
+// - Unified "mochi / teardrop" seal body with chubby lower cheeks, flat belly bottom, and gently sloping back
+// - Crisp dark-brown (#3b2212) cartoon outline (Inverted Hull toon shader)
+// - Donut-style "kyoton" eyes (dark circle with a big round white center) + thick oval eyebrows
+// - Light-gray oval muzzle patch with a dark brown nose dot and "ω" (W-shaped) mouth curve
+// - 3 dark-brown whiskers on each chubby cheek
+// - Cute front flippers and bifurcated (two-lobed) tail flippers
+// - Direct drag/swipe rotation anywhere on screen + touch/rub petting reactions without camera buttons
 
 import { COLOR_VARIANTS, EVOLUTION_FORMS } from "./config.js";
 
-// --- Minimal 4x4 Matrix & Vector3 Math Utilities ---
+// --- 4x4 Matrix & Vector3 Math Utilities ---
 function mat4Identity() {
   return new Float32Array([
     1, 0, 0, 0,
@@ -15,20 +18,6 @@ function mat4Identity() {
     0, 0, 1, 0,
     0, 0, 0, 1
   ]);
-}
-
-function mat4Multiply(a, b) {
-  const out = new Float32Array(16);
-  for (let c = 0; c < 4; c++) {
-    for (let r = 0; r < 4; r++) {
-      out[c * 4 + r] =
-        a[0 * 4 + r] * b[c * 4 + 0] +
-        a[1 * 4 + r] * b[c * 4 + 1] +
-        a[2 * 4 + r] * b[c * 4 + 2] +
-        a[3 * 4 + r] * b[c * 4 + 3];
-    }
-  }
-  return out;
 }
 
 function mat4Perspective(fovRad, aspect, near, far) {
@@ -82,7 +71,6 @@ function mat4Compose(pos, rotEuler, scale) {
   const cy = Math.cos(ry), sy = Math.sin(ry);
   const cz = Math.cos(rz), sz = Math.sin(rz);
 
-  // Rotation Y * X * Z
   const r00 = cy * cz + sy * sx * sz;
   const r01 = cx * sz;
   const r02 = -sy * cz + cy * sx * sz;
@@ -104,11 +92,10 @@ function mat4Compose(pos, rotEuler, scale) {
   ]);
 }
 
-// Create unit sphere mesh (positions & normals)
+// Create unit sphere mesh
 function createSphereGeometry(latBands = 28, lonBands = 28) {
   const positions = [];
   const normals = [];
-  const uvs = [];
   const indices = [];
 
   for (let lat = 0; lat <= latBands; lat++) {
@@ -118,16 +105,12 @@ function createSphereGeometry(latBands = 28, lonBands = 28) {
 
     for (let lon = 0; lon <= lonBands; lon++) {
       const phi = (lon * 2 * Math.PI) / lonBands;
-      const sinPhi = Math.sin(phi);
-      const cosPhi = Math.cos(phi);
-
-      const x = cosPhi * sinTheta;
+      const x = Math.cos(phi) * sinTheta;
       const y = cosTheta;
-      const z = sinPhi * sinTheta;
+      const z = Math.sin(phi) * sinTheta;
 
       positions.push(x, y, z);
       normals.push(x, y, z);
-      uvs.push(lon / lonBands, lat / latBands);
     }
   }
 
@@ -143,16 +126,123 @@ function createSphereGeometry(latBands = 28, lonBands = 28) {
   return {
     positions: new Float32Array(positions),
     normals: new Float32Array(normals),
-    uvs: new Float32Array(uvs),
     indices: new Uint16Array(indices)
   };
 }
 
-// Vertex and Fragment shaders with soft plush rim-lighting & puni-puni touch indentation
+/**
+ * Deforms a high-res sphere into the exact unified mochi-seal silhouette from the reference image:
+ * - High rounded forehead in front
+ * - Chubby "muni" lower cheek pinch & bulge on the front/sides
+ * - Flat resting belly along the bottom (y ~ -0.45)
+ * - Smoothly tapering teardrop slope toward the tail in the back
+ */
+function deformMochiBodyPoint(ux, uy, uz) {
+  // Base elongation along Z (front is +Z, tail is -Z)
+  let z = uz * 1.16;
+
+  // Front-to-back taper factor: front (z > 0) is wide & tall, back (z < 0) slopes down smoothly
+  const s = (uz + 1.0) * 0.5; // 0 at tail tip, 1 at nose front
+  const backTaperWidth = 0.36 + 0.64 * Math.pow(s, 0.48);
+  const backTaperHeight = 0.25 + 0.75 * Math.pow(s, 0.58);
+
+  let x = ux * 0.88 * backTaperWidth;
+  let y = uy * 0.78 * backTaperHeight;
+
+  // Flatten the bottom belly so Gomachan sits flat like a mochi rice cake
+  if (y < -0.18) {
+    const t = (-0.18 - y) / 0.65;
+    y = -0.18 - 0.26 * Math.tanh(t * 1.6);
+  }
+
+  // Lift the front dome (rounded forehead)
+  if (uz > -0.2 && uy > 0) {
+    const domeBoost = Math.max(0, (uz + 0.2) / 1.2);
+    y += 0.14 * Math.sin(domeBoost * Math.PI * 0.75) * uy;
+  }
+
+  // Signature chubby lower cheeks ("下ぶくれ" bulge below the temple indent!)
+  // Just like the illustration where the head has a slight indent around eye level and puffs out at the cheeks
+  const cheekZoneZ = Math.exp(-Math.pow((uz - 0.38) / 0.52, 2));
+  const cheekZoneY = Math.exp(-Math.pow((uy + 0.22) / 0.38, 2));
+  const cheekPuff = 1.0 + 0.22 * cheekZoneZ * cheekZoneY;
+  x *= cheekPuff;
+
+  // Slight indent above the cheek puff to create that cute illustration contour line
+  const templeZoneY = Math.exp(-Math.pow((uy - 0.18) / 0.24, 2));
+  const templeIndent = 1.0 - 0.05 * cheekZoneZ * templeZoneY;
+  x *= templeIndent;
+
+  // Make the front face slightly flatter so eyes, gray muzzle, and whiskers sit cleanly on the front surface
+  if (z > 0.72) {
+    z = 0.72 + (z - 0.72) * 0.58;
+  }
+
+  return [x, y, z];
+}
+
+function createMochiBodyGeometry(latBands = 40, lonBands = 40) {
+  const positions = [];
+  const normals = [];
+  const indices = [];
+  const eps = 0.015;
+
+  for (let lat = 0; lat <= latBands; lat++) {
+    const theta = (lat * Math.PI) / latBands;
+    const sinTheta = Math.sin(theta);
+    const cosTheta = Math.cos(theta);
+
+    for (let lon = 0; lon <= lonBands; lon++) {
+      const phi = (lon * 2 * Math.PI) / lonBands;
+      const ux = Math.cos(phi) * sinTheta;
+      const uy = cosTheta;
+      const uz = Math.sin(phi) * sinTheta;
+
+      const p = deformMochiBodyPoint(ux, uy, uz);
+      positions.push(p[0], p[1], p[2]);
+
+      // Compute smooth numerical normal on deformed surface
+      const px = deformMochiBodyPoint(ux + eps, uy, uz);
+      const mx = deformMochiBodyPoint(ux - eps, uy, uz);
+      const py = deformMochiBodyPoint(ux, uy + eps, uz);
+      const my = deformMochiBodyPoint(ux, uy - eps, uz);
+      const pz = deformMochiBodyPoint(ux, uy, uz + eps);
+      const mz = deformMochiBodyPoint(ux, uy, uz - eps);
+
+      // Approximate gradient via finite differences
+      const dx = [(px[0] - mx[0]), (px[1] - mx[1]), (px[2] - mx[2])];
+      const dy = [(py[0] - my[0]), (py[1] - my[1]), (py[2] - my[2])];
+      const dz = [(pz[0] - mz[0]), (pz[1] - mz[1]), (pz[2] - mz[2])];
+
+      // Project sphere normal through inverse transpose approximation
+      const nx = ux / (Math.hypot(...dx) || 1);
+      const ny = uy / (Math.hypot(...dy) || 1);
+      const nz = uz / (Math.hypot(...dz) || 1);
+      const n = vec3Normalize([nx, ny, nz]);
+      normals.push(n[0], n[1], n[2]);
+    }
+  }
+
+  for (let lat = 0; lat < latBands; lat++) {
+    for (let lon = 0; lon < lonBands; lon++) {
+      const first = lat * (lonBands + 1) + lon;
+      const second = first + lonBands + 1;
+      indices.push(first, second, first + 1);
+      indices.push(second, second + 1, first + 1);
+    }
+  }
+
+  return {
+    positions: new Float32Array(positions),
+    normals: new Float32Array(normals),
+    indices: new Uint16Array(indices)
+  };
+}
+
+// --- WebGL Shaders (Flat Toon Shading + Crisp Dark-Brown Outline Pass + Puni-Puni Soft Touch) ---
 const VERTEX_SHADER_SRC = `
   attribute vec3 aPosition;
   attribute vec3 aNormal;
-  attribute vec2 aUv;
 
   uniform mat4 uProjection;
   uniform mat4 uView;
@@ -161,30 +251,28 @@ const VERTEX_SHADER_SRC = `
 
   uniform vec3 uTouchPoint;
   uniform float uTouchStrength;
+  uniform float uOutlineExpand;
 
   varying vec3 vWorldPos;
   varying vec3 vWorldNormal;
-  varying vec3 vLocalPos;
-  varying vec2 vUv;
 
   void main() {
-    vLocalPos = aPosition;
-    vUv = aUv;
+    // Expand along local normal when rendering the dark-brown toon outline pass
+    vec3 pos = aPosition + aNormal * uOutlineExpand;
 
-    vec4 localWorld = uModel * vec4(aPosition, 1.0);
+    vec4 localWorld = uModel * vec4(pos, 1.0);
     vec4 worldPos4 = uRootTransform * localWorld;
     vec3 worldPos = worldPos4.xyz;
 
-    // Transform normal approximately
     vec3 localNorm = mat3(uModel) * aNormal;
     vec3 worldNorm = normalize(mat3(uRootTransform) * localNorm);
 
-    // Puni-puni soft-body depression and surrounding bulge when touched
+    // Puni-puni soft-body squish when touched or stroked
     if (uTouchStrength > 0.001) {
       float dist = distance(worldPos, uTouchPoint);
-      float indent = exp(-dist * dist * 9.0) * uTouchStrength;
-      float ripple = sin(dist * 12.0 - uTouchStrength * 8.0) * exp(-dist * 3.5) * uTouchStrength * 0.28;
-      worldPos -= worldNorm * (indent * 0.16 - ripple);
+      float indent = exp(-dist * dist * 8.5) * uTouchStrength;
+      float ripple = sin(dist * 11.0 - uTouchStrength * 7.0) * exp(-dist * 3.2) * uTouchStrength * 0.25;
+      worldPos -= worldNorm * (indent * 0.14 - ripple);
     }
 
     vWorldPos = worldPos;
@@ -198,64 +286,39 @@ const FRAGMENT_SHADER_SRC = `
 
   varying vec3 vWorldPos;
   varying vec3 vWorldNormal;
-  varying vec3 vLocalPos;
-  varying vec2 vUv;
 
   uniform vec3 uColor;
-  uniform vec3 uSubColor;
-  uniform vec3 uCameraPos;
-  uniform float uMaterialType; // 0: plush fur, 1: glossy eye/nose, 2: ice stage, 3: blush/glow, 4: patterned body
-  uniform float uSpotIntensity;
+  uniform float uMaterialType; // 0: Toon white/colored body, 1: Flat unlit (outline, eyes, eyebrows, whiskers), 2: Soft shadow
 
   void main() {
+    if (uMaterialType > 0.5 && uMaterialType < 1.5) {
+      // Crisp flat illustration color (dark brown outlines, eyes, eyebrows, gray muzzle, blush)
+      gl_FragColor = vec4(uColor, 1.0);
+      return;
+    }
+
+    if (uMaterialType >= 1.5) {
+      // Soft ground shadow disc
+      gl_FragColor = vec4(uColor, 1.0);
+      return;
+    }
+
+    // 2-tone subtle cel/toon shading so the body stays clean & bright like the 2D illustration
+    // while still giving a gentle 3D volume hint at the bottom edge
     vec3 N = normalize(vWorldNormal);
-    vec3 V = normalize(uCameraPos - vWorldPos);
-    vec3 L1 = normalize(vec3(0.45, 0.85, 0.65));
-    vec3 L2 = normalize(vec3(-0.6, 0.3, -0.5));
+    vec3 L = normalize(vec3(0.3, 0.9, 0.5));
+    float ndotl = dot(N, L);
+    float toonStep = smoothstep(-0.35, -0.05, ndotl);
+    vec3 shadowTint = uColor * vec3(0.92, 0.94, 0.97);
+    vec3 col = mix(shadowTint, uColor, toonStep);
 
-    float ndotl = max(0.0, dot(N, L1));
-    float wrapDiff = max(0.0, (dot(N, L1) + 0.55) / 1.55);
-    float fillDiff = max(0.0, dot(N, L2)) * 0.25;
-    float rim = pow(1.0 - max(0.0, dot(N, V)), 2.4);
-
-    vec3 baseCol = uColor;
-
-    // Patterned seal back spots (goma pattern) & white belly blend
-    if (uMaterialType > 3.5 && uMaterialType < 4.5) {
-      float bellyMask = smoothstep(-0.15, 0.4, -vLocalPos.y + vLocalPos.z * 0.45);
-      // Soft procedural seal spots on the upper back
-      float sx = sin(vLocalPos.x * 13.0) * cos(vLocalPos.z * 11.0 + vLocalPos.y * 5.0);
-      float sy = cos(vLocalPos.x * 8.0 - vLocalPos.z * 14.0);
-      float spotMask = smoothstep(0.56, 0.72, sx * sy) * smoothstep(0.0, 0.45, vLocalPos.y);
-      baseCol = mix(uColor, uSubColor, spotMask * uSpotIntensity * (1.0 - bellyMask * 0.85));
-    }
-
-    vec3 finalColor = baseCol;
-
-    if (uMaterialType < 0.5 || (uMaterialType > 3.5 && uMaterialType < 4.5)) {
-      // Soft plush seal fur shading
-      vec3 ambient = baseCol * vec3(0.72, 0.76, 0.85);
-      vec3 diffuse = baseCol * (wrapDiff * 0.42 + fillDiff);
-      vec3 rimCol = vec3(1.0, 0.98, 1.0) * rim * 0.32;
-      finalColor = ambient + diffuse + rimCol;
-    } else if (uMaterialType < 1.5) {
-      // Glossy eye / nose / sunglasses
-      vec3 H = normalize(L1 + V);
-      float spec = pow(max(0.0, dot(N, H)), 42.0);
-      finalColor = baseCol * (0.35 + wrapDiff * 0.65) + vec3(1.0) * spec * 0.75 + vec3(0.4, 0.5, 0.7) * rim * 0.2;
-    } else if (uMaterialType < 2.5) {
-      // Ice stage crystal shading
-      vec3 H = normalize(L1 + V);
-      float spec = pow(max(0.0, dot(N, H)), 24.0);
-      finalColor = mix(uSubColor, baseCol, wrapDiff) + vec3(0.85, 0.96, 1.0) * (rim * 0.45 + spec * 0.35);
-    } else if (uMaterialType < 3.5) {
-      // Unlit / soft glowing blush or halo
-      finalColor = baseCol + vec3(0.25) * rim;
-    }
-
-    gl_FragColor = vec4( clamp(finalColor, 0.0, 1.0), 1.0 );
+    gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
   }
 `;
+
+// Illustration dark-brown outline & feature color (#3b2212)
+const LINE_BROWN = [0.23, 0.13, 0.07];
+const MUZZLE_GRAY = [0.66, 0.65, 0.64];
 
 export class Gomachan3DScene {
   constructor(canvas, callbacks = {}) {
@@ -266,20 +329,17 @@ export class Gomachan3DScene {
     this.gl = canvas.getContext("webgl", { antialias: true, alpha: true }) ||
               canvas.getContext("experimental-webgl");
 
-    // Camera spherical coordinates
-    this.cameraYaw = 0;         // Horizontal angle (radians), 0 = front
-    this.cameraPitch = 0.22;    // Vertical elevation (radians)
-    this.cameraDistance = 4.3;  // Distance from target
-    this.targetYaw = 0;
-    this.targetPitch = 0.22;
-    this.targetDistance = 4.3;
+    // Start at a cute slight 3/4 angle like the reference illustration!
+    this.cameraYaw = -0.32;
+    this.cameraPitch = 0.14;
+    this.cameraDistance = 3.85;
+    this.targetYaw = -0.32;
+    this.targetPitch = 0.14;
+    this.targetDistance = 3.85;
 
-    // Control mode: "touch" (auto-detects body vs background) or "rotate" (always rotate camera)
-    this.interactionMode = "touch";
-
-    // Animation state
+    // Animation timers
     this.time = 0;
-    this.blinkTimer = 0;
+    this.blinkTimer = 2.5;
     this.isBlinking = false;
     this.happyEyeTimer = 0;
     this.bellyRollAmount = 0;
@@ -292,12 +352,11 @@ export class Gomachan3DScene {
     this.eatingTimer = 0;
     this.eatingFoodType = "fish";
 
-    // Soft-body touch ripple
+    // Puni-puni touch deformation state
     this.touchPoint = [0, 0, 0];
     this.touchStrength = 0;
     this.touchOscPhase = 0;
 
-    // Current game state snapshot
     this.gameState = {
       fullness: 75,
       mood: 80,
@@ -306,25 +365,25 @@ export class Gomachan3DScene {
       accessory: "none"
     };
 
-    // Interactive hit-test spheres in local character space (before root transform)
+    // 3D Hit-test spheres matching the unified mochi body
     this.pickColliders = [
-      { partId: "face", center: [0, 0.30, 1.15], radius: 0.38 },
-      { partId: "head", center: [0, 0.42, 0.86], radius: 0.56 },
-      { partId: "belly", center: [0, -0.25, 0.25], radius: 0.68 },
-      { partId: "tail", center: [0, -0.18, -1.18], radius: 0.55 },
-      { partId: "back", center: [0, 0.25, -0.20], radius: 0.78 }
+      { partId: "face", center: [0, -0.02, 0.85], radius: 0.45 },
+      { partId: "head", center: [0, 0.35, 0.48], radius: 0.58 },
+      { partId: "belly", center: [0, -0.28, 0.15], radius: 0.62 },
+      { partId: "tail", center: [0, -0.18, -1.05], radius: 0.52 },
+      { partId: "back", center: [0, 0.12, -0.28], radius: 0.72 }
     ];
 
     this.pointerState = {
       isDown: false,
-      mode: null, // "pet" | "orbit"
+      startedOnBody: false,
       activePart: null,
       startX: 0,
       startY: 0,
       lastX: 0,
       lastY: 0,
-      strokeDistance: 0,
-      strokeTriggered: false,
+      totalDragDist: 0,
+      petAccumulator: 0,
       pinchStartDist: 0
     };
 
@@ -347,11 +406,9 @@ export class Gomachan3DScene {
     gl.useProgram(prog);
     this.program = prog;
 
-    // Attributes & uniforms
     this.attribs = {
       aPosition: gl.getAttribLocation(prog, "aPosition"),
-      aNormal: gl.getAttribLocation(prog, "aNormal"),
-      aUv: gl.getAttribLocation(prog, "aUv")
+      aNormal: gl.getAttribLocation(prog, "aNormal")
     };
     this.uniforms = {
       uProjection: gl.getUniformLocation(prog, "uProjection"),
@@ -360,36 +417,55 @@ export class Gomachan3DScene {
       uRootTransform: gl.getUniformLocation(prog, "uRootTransform"),
       uTouchPoint: gl.getUniformLocation(prog, "uTouchPoint"),
       uTouchStrength: gl.getUniformLocation(prog, "uTouchStrength"),
+      uOutlineExpand: gl.getUniformLocation(prog, "uOutlineExpand"),
       uColor: gl.getUniformLocation(prog, "uColor"),
-      uSubColor: gl.getUniformLocation(prog, "uSubColor"),
-      uCameraPos: gl.getUniformLocation(prog, "uCameraPos"),
-      uMaterialType: gl.getUniformLocation(prog, "uMaterialType"),
-      uSpotIntensity: gl.getUniformLocation(prog, "uSpotIntensity")
+      uMaterialType: gl.getUniformLocation(prog, "uMaterialType")
     };
 
-    // Sphere mesh buffers
-    const sphere = createSphereGeometry(28, 28);
-    this.indexCount = sphere.indices.length;
-
-    this.posBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, sphere.positions, gl.STATIC_DRAW);
-
-    this.normBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.normBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, sphere.normals, gl.STATIC_DRAW);
-
-    this.uvBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.uvBuffer);
-    gl.bufferData(gl.ARRAY_BUFFER, sphere.uvs, gl.STATIC_DRAW);
-
-    this.idxBuffer = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.idxBuffer);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, sphere.indices, gl.STATIC_DRAW);
+    // 1. Unit sphere buffers (for eyes, muzzle, flippers, accessories)
+    this.sphereMesh = this.createGLBuffers(createSphereGeometry(26, 26));
+    // 2. Unified mochi seal body buffers (exact silhouette of the reference image)
+    this.mochiBodyMesh = this.createGLBuffers(createMochiBodyGeometry(42, 42));
 
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
+  }
+
+  createGLBuffers(geom) {
+    const gl = this.gl;
+    const posBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, posBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, geom.positions, gl.STATIC_DRAW);
+
+    const normBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER, normBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, geom.normals, gl.STATIC_DRAW);
+
+    const idxBuffer = gl.createBuffer();
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idxBuffer);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, geom.indices, gl.STATIC_DRAW);
+
+    return {
+      posBuffer,
+      normBuffer,
+      idxBuffer,
+      indexCount: geom.indices.length
+    };
+  }
+
+   bindMesh(mesh) {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.posBuffer);
+    gl.enableVertexAttribArray(this.attribs.aPosition);
+    gl.vertexAttribPointer(this.attribs.aPosition, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.normBuffer);
+    gl.enableVertexAttribArray(this.attribs.aNormal);
+    gl.vertexAttribPointer(this.attribs.aNormal, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.idxBuffer);
+    this.currentBoundIndexCount = mesh.indexCount;
   }
 
   compileShader(type, source) {
@@ -404,19 +480,15 @@ export class Gomachan3DScene {
     this.gameState = { ...state };
   }
 
-  setInteractionMode(mode) {
-    this.interactionMode = mode;
-  }
-
   rotateCameraBy(deltaYaw, deltaPitch = 0) {
     this.targetYaw += deltaYaw;
-    this.targetPitch = Math.max(-0.15, Math.min(1.15, this.targetPitch + deltaPitch));
+    this.targetPitch = Math.max(-0.22, Math.min(1.05, this.targetPitch + deltaPitch));
   }
 
   resetCamera() {
-    this.targetYaw = 0;
-    this.targetPitch = 0.22;
-    this.targetDistance = 4.3;
+    this.targetYaw = -0.32;
+    this.targetPitch = 0.14;
+    this.targetDistance = 3.85;
     this.targetBellyRoll = 0;
   }
 
@@ -424,9 +496,9 @@ export class Gomachan3DScene {
     if (Math.abs(this.targetBellyRoll) > 1.0) {
       this.targetBellyRoll = 0;
     } else {
-      this.targetBellyRoll = Math.PI * 0.88;
+      this.targetBellyRoll = Math.PI * 0.92;
       this.happyEyeTimer = 2.8;
-      this.bounceVel = 0.12;
+      this.bounceVel = 0.11;
     }
   }
 
@@ -434,26 +506,16 @@ export class Gomachan3DScene {
     this.eatingTimer = 2.2;
     this.eatingFoodType = foodId;
     this.happyEyeTimer = 2.5;
-    this.bounceVel = 0.14;
+    this.bounceVel = 0.12;
     this.targetBellyRoll = 0;
   }
 
   triggerHappyReaction(partId, isStroke = false) {
-    this.happyEyeTimer = isStroke ? 2.4 : 1.4;
-    this.bounceVel = isStroke ? 0.10 : 0.13;
+    this.happyEyeTimer = isStroke ? 2.0 : 1.2;
+    this.bounceVel = isStroke ? 0.08 : 0.11;
 
-    if (partId === "face" || partId === "head") {
-      this.targetHeadTilt = (Math.random() > 0.5 ? 1 : -1) * 0.26;
-      setTimeout(() => { this.targetHeadTilt = 0; }, 900);
-    } else if (partId === "belly") {
-      if (isStroke) {
-        this.targetBellyRoll = Math.PI * 0.88;
-      } else {
-        this.targetBellyRoll = this.targetBellyRoll > 1 ? 0 : 0.45;
-        setTimeout(() => {
-          if (this.targetBellyRoll < 1) this.targetBellyRoll = 0;
-        }, 700);
-      }
+    if (partId === "belly" && isStroke) {
+      this.targetBellyRoll = Math.abs(this.targetBellyRoll) > 1.0 ? 0 : Math.PI * 0.92;
     } else if (partId === "tail") {
       this.tailWagTimer = 1.4;
     }
@@ -481,23 +543,23 @@ export class Gomachan3DScene {
     const cosY = Math.cos(this.cameraYaw);
     return [
       this.cameraDistance * cosP * sinY,
-      this.cameraDistance * sinP + 0.15,
+      this.cameraDistance * sinP + 0.05,
       this.cameraDistance * cosP * cosY
     ];
   }
 
   getRootTransformMatrix() {
     const formCfg = EVOLUTION_FORMS[this.gameState.form] || EVOLUTION_FORMS.baby;
-    const breathe = Math.sin(this.time * 2.6) * 0.025;
+    const breathe = Math.sin(this.time * 2.5) * 0.022;
     const rollZ = this.bellyRollAmount;
-    const rollYOffset = Math.abs(Math.sin(rollZ * 0.5)) * 0.12 + this.bounceOffset;
+    const rollYOffset = Math.abs(Math.sin(rollZ * 0.5)) * 0.16 + this.bounceOffset;
 
     return mat4Compose(
       [0, rollYOffset, 0],
       [0, 0, rollZ],
       [
-        formCfg.scale[0] * (1 + breathe * 0.5),
-        formCfg.scale[1] * (1 - breathe * 0.6),
+        formCfg.scale[0] * (1 + breathe * 0.55),
+        formCfg.scale[1] * (1 - breathe * 0.65),
         formCfg.scale[2]
       ]
     );
@@ -511,20 +573,17 @@ export class Gomachan3DScene {
     ];
   }
 
-  /**
-   * Casts a 3D ray from screen (clientX, clientY) and tests intersection against Gomachan's body parts.
-   */
   raycastBodyPart(clientX, clientY) {
     const rect = this.canvas.getBoundingClientRect();
     const nx = ((clientX - rect.left) / rect.width) * 2 - 1;
     const ny = -(((clientY - rect.top) / rect.height) * 2 - 1);
 
     const aspect = rect.width / Math.max(1, rect.height);
-    const fov = 42 * (Math.PI / 180);
+    const fov = 40 * (Math.PI / 180);
     const tanHalfFov = Math.tan(fov / 2);
 
     const eye = this.getCameraPosition();
-    const target = [0, 0.05, 0];
+    const target = [0, 0.0, 0];
     const up = [0, 1, 0];
 
     const forward = vec3Normalize(vec3Sub(target, eye));
@@ -557,14 +616,13 @@ export class Gomachan3DScene {
             eye[2] + rayDir[2] * t
           ];
 
-          // Refine belly vs back depending on whether hit point is on the belly side or back side
           let resolvedPart = col.partId;
           if (resolvedPart === "back" || resolvedPart === "belly") {
             const isUpsideDown = Math.cos(this.bellyRollAmount) < -0.15;
             if (isUpsideDown) {
               resolvedPart = hitPoint[1] > -0.15 ? "belly" : "back";
             } else {
-              resolvedPart = hitPoint[1] < 0.02 && hitPoint[2] > -0.35 ? "belly" : "back";
+              resolvedPart = hitPoint[1] < -0.12 ? "belly" : "back";
             }
           }
 
@@ -580,6 +638,11 @@ export class Gomachan3DScene {
     return bestHit;
   }
 
+  /**
+   * Direct drag/swipe rotation + simultaneous touch/petting detection!
+   * - Dragging anywhere with mouse or finger rotates Gomachan smoothly in 3D.
+   * - Tapping or rubbing over Gomachan's body also deforms the body & triggers cute "Q-Q" petting reactions!
+   */
   bindEvents() {
     const canvas = this.canvas;
 
@@ -589,24 +652,18 @@ export class Gomachan3DScene {
       this.pointerState.startY = clientY;
       this.pointerState.lastX = clientX;
       this.pointerState.lastY = clientY;
-      this.pointerState.strokeDistance = 0;
-      this.pointerState.strokeTriggered = false;
-
-      if (this.interactionMode === "rotate") {
-        this.pointerState.mode = "orbit";
-        this.pointerState.activePart = null;
-        return;
-      }
+      this.pointerState.totalDragDist = 0;
+      this.pointerState.petAccumulator = 0;
 
       const hit = this.raycastBodyPart(clientX, clientY);
       if (hit) {
-        this.pointerState.mode = "pet";
+        this.pointerState.startedOnBody = true;
         this.pointerState.activePart = hit.partId;
         this.touchPoint = hit.point;
         this.touchStrength = 1.0;
         this.touchOscPhase = 0;
       } else {
-        this.pointerState.mode = "orbit";
+        this.pointerState.startedOnBody = false;
         this.pointerState.activePart = null;
       }
     };
@@ -618,70 +675,61 @@ export class Gomachan3DScene {
       this.pointerState.lastX = clientX;
       this.pointerState.lastY = clientY;
 
-      if (this.pointerState.mode === "orbit") {
-        this.rotateCameraBy(-dx * 0.011, dy * 0.008);
-        this.onCameraChange(this.targetYaw);
-      } else if (this.pointerState.mode === "pet") {
-        this.pointerState.strokeDistance += Math.hypot(dx, dy);
-        const hit = this.raycastBodyPart(clientX, clientY);
-        if (hit) {
-          this.touchPoint = hit.point;
-          this.touchStrength = 1.15;
-          this.pointerState.activePart = hit.partId;
-        }
-        // Trigger stroke reaction every ~75px of rubbing
-        if (this.pointerState.strokeDistance > 70) {
-          this.pointerState.strokeDistance = 0;
-          this.pointerState.strokeTriggered = true;
-          const partId = this.pointerState.activePart || "head";
-          this.triggerHappyReaction(partId, true);
-          this.onPartInteract(partId, "stroke", clientX, clientY);
+      const stepDist = Math.hypot(dx, dy);
+      this.pointerState.totalDragDist += stepDist;
+
+      // Always rotate smoothly when dragging/moving finger!
+      this.rotateCameraBy(-dx * 0.0115, dy * 0.0085);
+      this.onCameraChange(this.targetYaw);
+
+      // If the finger/cursor is passing over Gomachan's body while moving, deform & trigger petting joy too!
+      const hit = this.raycastBodyPart(clientX, clientY);
+      if (hit) {
+        this.touchPoint = hit.point;
+        this.touchStrength = 0.95;
+        this.pointerState.activePart = hit.partId;
+        this.pointerState.petAccumulator += stepDist;
+
+        if (this.pointerState.petAccumulator > 105) {
+          this.pointerState.petAccumulator = 0;
+          this.triggerHappyReaction(hit.partId, true);
+          this.onPartInteract(hit.partId, "stroke", clientX, clientY);
         }
       }
     };
 
     const onUp = (clientX, clientY) => {
       if (!this.pointerState.isDown) return;
-      const wasPet = this.pointerState.mode === "pet";
-      const strokeTriggered = this.pointerState.strokeTriggered;
+      const wasQuickTap = this.pointerState.totalDragDist < 16;
       const activePart = this.pointerState.activePart;
-      this.pointerState.isDown = false;
-      this.pointerState.mode = null;
+      const startedOnBody = this.pointerState.startedOnBody;
 
-      if (wasPet && !strokeTriggered && activePart) {
+      this.pointerState.isDown = false;
+
+      // Quick tap/click on Gomachan
+      if (wasQuickTap && startedOnBody && activePart) {
         this.triggerHappyReaction(activePart, false);
         this.onPartInteract(activePart, "tap", clientX, clientY);
       }
     };
 
-    // Mouse events
-    canvas.addEventListener("mousedown", (e) => {
-      onDown(e.clientX, e.clientY);
-    });
-    window.addEventListener("mousemove", (e) => {
-      onMove(e.clientX, e.clientY);
-    });
-    window.addEventListener("mouseup", (e) => {
-      onUp(e.clientX, e.clientY);
-    });
+    canvas.addEventListener("mousedown", (e) => onDown(e.clientX, e.clientY));
+    window.addEventListener("mousemove", (e) => onMove(e.clientX, e.clientY));
+    window.addEventListener("mouseup", (e) => onUp(e.clientX, e.clientY));
 
-    // Touch events (1 finger = pet or orbit, 2 fingers = orbit + pinch zoom)
     canvas.addEventListener("touchstart", (e) => {
       if (e.touches.length === 1) {
         const t = e.touches[0];
         onDown(t.clientX, t.clientY);
       } else if (e.touches.length === 2) {
-        this.pointerState.mode = "pinch";
         const dx = e.touches[0].clientX - e.touches[1].clientX;
         const dy = e.touches[0].clientY - e.touches[1].clientY;
         this.pointerState.pinchStartDist = Math.hypot(dx, dy);
-        this.pointerState.lastX = (e.touches[0].clientX + e.touches[1].clientX) * 0.5;
-        this.pointerState.lastY = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
       }
     }, { passive: true });
 
     canvas.addEventListener("touchmove", (e) => {
-      if (e.touches.length === 1 && this.pointerState.mode !== "pinch") {
+      if (e.touches.length === 1) {
         const t = e.touches[0];
         onMove(t.clientX, t.clientY);
       } else if (e.touches.length === 2) {
@@ -690,14 +738,9 @@ export class Gomachan3DScene {
         const dist = Math.hypot(dx, dy);
         if (this.pointerState.pinchStartDist > 10) {
           const delta = (this.pointerState.pinchStartDist - dist) * 0.012;
-          this.targetDistance = Math.max(2.9, Math.min(6.0, this.targetDistance + delta));
+          this.targetDistance = Math.max(2.7, Math.min(5.5, this.targetDistance + delta));
           this.pointerState.pinchStartDist = dist;
         }
-        const midX = (e.touches[0].clientX + e.touches[1].clientX) * 0.5;
-        const midY = (e.touches[0].clientY + e.touches[1].clientY) * 0.5;
-        this.rotateCameraBy(-(midX - this.pointerState.lastX) * 0.01, (midY - this.pointerState.lastY) * 0.008);
-        this.pointerState.lastX = midX;
-        this.pointerState.lastY = midY;
       }
     }, { passive: true });
 
@@ -706,42 +749,51 @@ export class Gomachan3DScene {
       onUp(t ? t.clientX : this.pointerState.lastX, t ? t.clientY : this.pointerState.lastY);
     }, { passive: true });
 
-    // Mouse wheel zoom
     canvas.addEventListener("wheel", (e) => {
       e.preventDefault();
-      this.targetDistance = Math.max(2.9, Math.min(6.0, this.targetDistance + e.deltaY * 0.003));
+      this.targetDistance = Math.max(2.7, Math.min(5.5, this.targetDistance + e.deltaY * 0.003));
     }, { passive: false });
   }
 
-  drawPart(pos, rot, scale, color, materialType = 0, subColor = [1, 1, 1], spotIntensity = 0.25) {
+  /**
+   * Draws a 3D mesh with an optional dark-brown toon outline pass (Inverted Hull method).
+   */
+  drawPart(pos, rot, scale, color, materialType = 0, outlineThickness = 0.045) {
     const gl = this.gl;
     const modelMat = mat4Compose(pos, rot, scale);
     gl.uniformMatrix4fv(this.uniforms.uModel, false, modelMat);
+
+    // 1. Dark-brown Toon Outline Pass (render front-culled expanded backfaces)
+    if (outlineThickness > 0.0001) {
+      gl.cullFace(gl.FRONT);
+      gl.uniform1f(this.uniforms.uOutlineExpand, outlineThickness);
+      gl.uniform3fv(this.uniforms.uColor, LINE_BROWN);
+      gl.uniform1f(this.uniforms.uMaterialType, 1);
+      gl.drawElements(gl.TRIANGLES, this.currentBoundIndexCount, gl.UNSIGNED_SHORT, 0);
+      gl.cullFace(gl.BACK);
+    }
+
+    // 2. Main Fill Pass
+    gl.uniform1f(this.uniforms.uOutlineExpand, 0.0);
     gl.uniform3fv(this.uniforms.uColor, color);
-    gl.uniform3fv(this.uniforms.uSubColor, subColor);
     gl.uniform1f(this.uniforms.uMaterialType, materialType);
-    gl.uniform1f(this.uniforms.uSpotIntensity, spotIntensity);
-    gl.drawElements(gl.TRIANGLES, this.indexCount, gl.UNSIGNED_SHORT, 0);
+    gl.drawElements(gl.TRIANGLES, this.currentBoundIndexCount, gl.UNSIGNED_SHORT, 0);
   }
 
   update(dt) {
     this.time += dt;
 
-    // Smooth camera interpolation
-    this.cameraYaw += (this.targetYaw - this.cameraYaw) * Math.min(1, dt * 10);
-    this.cameraPitch += (this.targetPitch - this.cameraPitch) * Math.min(1, dt * 10);
-    this.cameraDistance += (this.targetDistance - this.cameraDistance) * Math.min(1, dt * 10);
+    this.cameraYaw += (this.targetYaw - this.cameraYaw) * Math.min(1, dt * 12);
+    this.cameraPitch += (this.targetPitch - this.cameraPitch) * Math.min(1, dt * 12);
+    this.cameraDistance += (this.targetDistance - this.cameraDistance) * Math.min(1, dt * 12);
 
-    // Smooth belly roll & head tilt
     this.bellyRollAmount += (this.targetBellyRoll - this.bellyRollAmount) * Math.min(1, dt * 6);
     this.headTilt += (this.targetHeadTilt - this.headTilt) * Math.min(1, dt * 8);
 
-    // Bounce spring
     this.bounceOffset += this.bounceVel;
     this.bounceVel -= this.bounceOffset * 0.28;
     this.bounceVel *= 0.82;
 
-    // Touch soft-body spring decay
     if (this.touchStrength > 0.001) {
       this.touchOscPhase += dt * 20;
       this.touchStrength *= Math.pow(0.08, dt);
@@ -749,18 +801,16 @@ export class Gomachan3DScene {
       this.touchStrength = 0;
     }
 
-    // Timers
     if (this.happyEyeTimer > 0) this.happyEyeTimer -= dt;
     if (this.tailWagTimer > 0) this.tailWagTimer -= dt;
     if (this.eatingTimer > 0) this.eatingTimer -= dt;
 
-    // Auto blink every 3.5 - 6 seconds
     this.blinkTimer -= dt;
     if (this.blinkTimer <= 0) {
       this.isBlinking = true;
-      if (this.blinkTimer <= -0.14) {
+      if (this.blinkTimer <= -0.13) {
         this.isBlinking = false;
-        this.blinkTimer = 3.0 + Math.random() * 2.8;
+        this.blinkTimer = 3.2 + Math.random() * 2.8;
       }
     }
   }
@@ -776,222 +826,217 @@ export class Gomachan3DScene {
 
     gl.useProgram(this.program);
 
-    // Bind sphere buffers
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.posBuffer);
-    gl.enableVertexAttribArray(this.attribs.aPosition);
-    gl.vertexAttribPointer(this.attribs.aPosition, 3, gl.FLOAT, false, 0, 0);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.normBuffer);
-    gl.enableVertexAttribArray(this.attribs.aNormal);
-    gl.vertexAttribPointer(this.attribs.aNormal, 3, gl.FLOAT, false, 0, 0);
-
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.uvBuffer);
-    gl.enableVertexAttribArray(this.attribs.aUv);
-    gl.vertexAttribPointer(this.attribs.aUv, 2, gl.FLOAT, false, 0, 0);
-
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.idxBuffer);
-
     const aspect = this.canvas.width / Math.max(1, this.canvas.height);
-    const projMat = mat4Perspective(42 * (Math.PI / 180), aspect, 0.1, 30.0);
+    const projMat = mat4Perspective(40 * (Math.PI / 180), aspect, 0.1, 30.0);
     const camPos = this.getCameraPosition();
-    const viewMat = mat4LookAt(camPos, [0, 0.05, 0], [0, 1, 0]);
+    const viewMat = mat4LookAt(camPos, [0, 0.0, 0], [0, 1, 0]);
 
     gl.uniformMatrix4fv(this.uniforms.uProjection, false, projMat);
     gl.uniformMatrix4fv(this.uniforms.uView, false, viewMat);
-    gl.uniform3fv(this.uniforms.uCameraPos, camPos);
     gl.uniform3fv(this.uniforms.uTouchPoint, this.touchPoint);
     gl.uniform1f(
       this.uniforms.uTouchStrength,
       this.touchStrength * Math.cos(this.touchOscPhase)
     );
 
-    // 1. Draw Ice Stage Platform (doesn't roll with Gomachan)
+    // 1. Soft subtle ground shadow under Gomachan
+    this.bindMesh(this.sphereMesh);
     gl.uniformMatrix4fv(this.uniforms.uRootTransform, false, mat4Identity());
-    this.drawPart([0, -0.76, 0], [0, 0, 0], [1.65, 0.22, 1.65], [0.88, 0.96, 1.0], 2, [0.58, 0.80, 0.95]);
-    this.drawPart([0, -0.84, 0], [0, 0, 0], [1.85, 0.12, 1.85], [0.68, 0.87, 0.98], 2, [0.42, 0.68, 0.90]);
+    this.drawPart([0, -0.49, -0.05], [0, 0, 0], [1.18, 0.015, 1.32], [0.80, 0.89, 0.96], 2, 0.0);
 
-    // 2. Draw Gomachan with root transform (breathing, bouncing, belly roll, evolution scale)
+    // 2. Gomachan Unified Mochi Body (with dark-brown cartoon outline!)
     const rootMat = this.getRootTransformMatrix();
     gl.uniformMatrix4fv(this.uniforms.uRootTransform, false, rootMat);
 
     const colorCfg = COLOR_VARIANTS[this.gameState.colorVariant] || COLOR_VARIANTS.white;
     const bodyCol = colorCfg.bodyColor;
-    const spotCol = colorCfg.spotColor;
     const isHungry = this.gameState.fullness <= 30;
     const isHappy = this.happyEyeTimer > 0;
     const isDelinquent = this.gameState.form === "delinquent";
     const isAngel = this.gameState.form === "angel";
 
-    const idleSway = Math.sin(this.time * 1.9) * 0.04;
     const flipperFlap = isHappy
-      ? Math.sin(this.time * 18) * 0.35
-      : Math.sin(this.time * 2.5) * 0.08;
+      ? Math.sin(this.time * 18) * 0.25
+      : Math.sin(this.time * 2.4) * 0.05;
     const tailWag = this.tailWagTimer > 0
-      ? Math.sin(this.time * 24) * 0.28
-      : Math.sin(this.time * 2.2) * 0.05;
+      ? Math.sin(this.time * 24) * 0.22
+      : Math.sin(this.time * 2.2) * 0.04;
 
-    // Main plump seal body (with subtle goma pattern on back)
-    this.drawPart([0, -0.04, -0.05], [0.05, 0, 0], [0.76, 0.62, 1.05], bodyCol, 4, spotCol, 0.32);
+    // Draw the custom unified mochi seal body mesh
+    this.bindMesh(this.mochiBodyMesh);
+    this.drawPart([0, 0, 0], [0, 0, 0], [1.0, 1.0, 1.0], bodyCol, 0, 0.042);
 
-    // Soft round chest / belly highlight
-    this.drawPart([0, -0.10, 0.32], [0, 0, 0], [0.68, 0.54, 0.72], colorCfg.bellyColor, 0);
+    // Switch back to unit sphere for flippers, tail lobes, and facial features
+    this.bindMesh(this.sphereMesh);
 
-    // Round head
-    const headYaw = idleSway + (this.eatingTimer > 0 ? Math.sin(this.time * 16) * 0.06 : 0);
-    const headPitch = this.eatingTimer > 0 ? Math.sin(this.time * 18) * 0.12 : (isHungry ? 0.14 : -0.04);
-    const headRoll = this.headTilt;
+    // --- Front Flippers (matching the illustration: tucked low at the front sides, pointing forward/out) ---
+    this.drawPart(
+      [-0.58, -0.37, 0.42],
+      [0.12, 0.48, -0.18 + flipperFlap],
+      [0.28, 0.075, 0.16],
+      bodyCol,
+      0,
+      0.16
+    );
+    this.drawPart(
+      [0.58, -0.37, 0.42],
+      [0.12, -0.48, 0.18 - flipperFlap],
+      [0.28, 0.075, 0.16],
+      bodyCol,
+      0,
+      0.16
+    );
 
-    this.drawPart([0, 0.28, 0.76], [headPitch, headYaw, headRoll], [0.58, 0.53, 0.56], bodyCol, 0);
+    // --- Cute Bifurcated Tail (two V-shaped lobes sticking up & back at the rear tip, just like the illustration!) ---
+    // Upper tail lobe
+    this.drawPart(
+      [tailWag * 0.4, -0.10, -1.16],
+      [0.55, tailWag, 0],
+      [0.11, 0.15, 0.26],
+      bodyCol,
+      0,
+      0.16
+    );
+    // Lower/side tail lobes forming the heart/butterfly V-shape
+    this.drawPart(
+      [-0.10 + tailWag * 0.4, -0.25, -1.18],
+      [-0.10, -0.25 + tailWag, -0.15],
+      [0.12, 0.10, 0.25],
+      bodyCol,
+      0,
+      0.16
+    );
+    this.drawPart(
+      [0.10 + tailWag * 0.4, -0.25, -1.18],
+      [-0.10, 0.25 + tailWag, 0.15],
+      [0.12, 0.10, 0.25],
+      bodyCol,
+      0,
+      0.16
+    );
 
-    // Cute plump muzzle (snout cheeks)
-    this.drawPart([-0.11, 0.19, 1.24], [0, 0, 0], [0.17, 0.13, 0.14], [1.0, 1.0, 1.0], 0);
-    this.drawPart([0.11, 0.19, 1.24], [0, 0, 0], [0.17, 0.13, 0.14], [1.0, 1.0, 1.0], 0);
+    // --- Facial Features (100% faithful to reference illustration) ---
 
-    // Shiny dark nose
-    this.drawPart([0, 0.27, 1.33], [0, 0, 0], [0.075, 0.055, 0.06], [0.15, 0.16, 0.20], 1);
+    // 1. Thick oval eyebrows ("マロ眉") above the eyes
+    const browTilt = isDelinquent ? 0.35 : (isHungry ? -0.28 : 0.03);
+    this.drawPart([-0.24, 0.33, 0.89], [0.15, -0.15, -browTilt], [0.095, 0.042, 0.035], LINE_BROWN, 1, 0.0);
+    this.drawPart([0.24, 0.33, 0.89], [0.15, 0.15, browTilt], [0.095, 0.042, 0.035], LINE_BROWN, 1, 0.0);
 
-    // Mouth (opens when crying happily, eating, or hungry)
-    const mouthOpen = this.eatingTimer > 0
-      ? 0.055 + Math.abs(Math.sin(this.time * 18)) * 0.05
-      : (isHappy ? 0.065 : (isHungry ? 0.035 : 0.02));
-    this.drawPart([0, 0.12, 1.26], [0.2, 0, 0], [0.085, mouthOpen, 0.05], [0.95, 0.48, 0.58], 3);
+    // 2. Signature "Kyoton" Donut Eyes (Dark brown outer circle + big white center circle!)
+    if (this.isBlinking || isHappy) {
+      // Happy / Blinking curved line eyes
+      const arcTilt = isHappy ? 0.12 : 0.0;
+      this.drawPart([-0.24, 0.13, 0.94], [0, -0.18, arcTilt], [0.10, 0.028, 0.035], LINE_BROWN, 1, 0.0);
+      this.drawPart([0.24, 0.13, 0.94], [0, 0.18, -arcTilt], [0.10, 0.028, 0.035], LINE_BROWN, 1, 0.0);
+    } else {
+      // Dark outer circle of the eye
+      this.drawPart([-0.24, 0.13, 0.93], [0, -0.18, 0], [0.105, 0.105, 0.045], LINE_BROWN, 1, 0.0);
+      this.drawPart([0.24, 0.13, 0.93], [0, 0.18, 0], [0.105, 0.105, 0.045], LINE_BROWN, 1, 0.0);
 
-    // Whiskers (3 on each side)
-    for (let side of [-1, 1]) {
+      // Big round white center (the signature donut-eye look from the image!)
+      this.drawPart([-0.24, 0.13, 0.962], [0, -0.18, 0], [0.052, 0.052, 0.025], [1.0, 1.0, 1.0], 1, 0.0);
+      this.drawPart([0.24, 0.13, 0.962], [0, 0.18, 0], [0.052, 0.052, 0.025], [1.0, 1.0, 1.0], 1, 0.0);
+    }
+
+    // 3. Light-gray horizontal oval muzzle patch ("グレーの鼻まわり")
+    this.drawPart([0, -0.06, 0.96], [0.05, 0, 0], [0.22, 0.125, 0.065], MUZZLE_GRAY, 1, 0.0);
+
+    // 4. Small dark-brown nose dot at the top-center of the gray muzzle
+    this.drawPart([0, -0.01, 1.015], [0, 0, 0], [0.045, 0.034, 0.03], LINE_BROWN, 1, 0.0);
+
+    // 5. Crisp dark-brown "ω" (W-shaped) mouth curve around the bottom of the gray muzzle
+    // Vertical philtrum line from nose down
+    this.drawPart([0, -0.065, 1.018], [0, 0, 0], [0.018, 0.055, 0.02], LINE_BROWN, 1, 0.0);
+    // Left and right rounded "ω" loops
+    for (const side of [-1, 1]) {
+      // Bottom curve of ω
+      this.drawPart([side * 0.095, -0.135, 1.01], [0, 0, side * 0.08], [0.105, 0.022, 0.025], LINE_BROWN, 1, 0.0);
+      // Outer upward hook of ω
+      this.drawPart([side * 0.195, -0.095, 0.995], [0, side * 0.2, side * 0.85], [0.055, 0.022, 0.025], LINE_BROWN, 1, 0.0);
+      // Inner join of ω
+      this.drawPart([side * 0.035, -0.115, 1.015], [0, 0, -side * 0.65], [0.045, 0.020, 0.025], LINE_BROWN, 1, 0.0);
+    }
+
+    // Open mouth animation when eating or crying happily
+    if (this.eatingTimer > 0 || isHappy) {
+      const openAmt = this.eatingTimer > 0
+        ? 0.035 + Math.abs(Math.sin(this.time * 18)) * 0.035
+        : 0.04;
+      this.drawPart([0, -0.13, 1.012], [0, 0, 0], [0.055, openAmt, 0.02], [0.92, 0.42, 0.52], 1, 0.0);
+    }
+
+    // 6. Soft rosy blush on cheeks when happy/petted
+    if (isHappy) {
+      this.drawPart([-0.38, -0.02, 0.88], [0, -0.35, 0], [0.09, 0.055, 0.02], [1.0, 0.62, 0.72], 1, 0.0);
+      this.drawPart([0.38, -0.02, 0.88], [0, 0.35, 0], [0.09, 0.055, 0.02], [1.0, 0.62, 0.72], 1, 0.0);
+    }
+
+    // 7. Three distinct dark-brown whiskers on each chubby lower cheek
+    for (const side of [-1, 1]) {
       for (let i = -1; i <= 1; i++) {
+        const wy = -0.07 + i * 0.052;
+        const tilt = i * 0.08 * side;
         this.drawPart(
-          [side * 0.22, 0.19 + i * 0.035, 1.26],
-          [0, side * 0.3, i * 0.18 * side],
-          [0.11, 0.008, 0.008],
-          [0.75, 0.78, 0.84],
-          0
+          [side * 0.49, wy, 0.84],
+          [0, side * 0.38, tilt],
+          [0.105, 0.015, 0.018],
+          LINE_BROWN,
+          1,
+          0.0
         );
       }
     }
 
-    // Rosy cheeks (brighter when happy or stroked)
-    const blushColor = isHappy ? [1.0, 0.48, 0.62] : [1.0, 0.66, 0.75];
-    const blushScale = isHappy ? [0.125, 0.08, 0.05] : [0.105, 0.065, 0.04];
-    this.drawPart([-0.33, 0.19, 1.14], [0, -0.35, 0], blushScale, blushColor, 3);
-    this.drawPart([0.33, 0.19, 1.14], [0, 0.35, 0], blushScale, blushColor, 3);
-
-    // Big expressive eyes + sparkles
-    const eyeSquintY = (this.isBlinking || isHappy) ? 0.028 : (isHungry ? 0.105 : 0.125);
-    const eyeTiltZ = isHungry ? -0.25 : (isDelinquent ? 0.22 : 0.05);
-
-    // Left eye
-    this.drawPart([-0.23, 0.36, 1.18], [0, -0.22, -eyeTiltZ], [0.115, eyeSquintY, 0.07], [0.08, 0.09, 0.13], 1);
-    // Right eye
-    this.drawPart([0.23, 0.36, 1.18], [0, 0.22, eyeTiltZ], [0.115, eyeSquintY, 0.07], [0.08, 0.09, 0.13], 1);
-
-    // White eye catchlights (when eyes are open)
-    if (!this.isBlinking && !isHappy) {
-      this.drawPart([-0.26, 0.40, 1.24], [0, 0, 0], [0.038, 0.038, 0.02], [1.0, 1.0, 1.0], 3);
-      this.drawPart([0.20, 0.40, 1.24], [0, 0, 0], [0.038, 0.038, 0.02], [1.0, 1.0, 1.0], 3);
-      this.drawPart([-0.20, 0.33, 1.24], [0, 0, 0], [0.018, 0.018, 0.02], [1.0, 1.0, 1.0], 3);
-      this.drawPart([0.26, 0.33, 1.24], [0, 0, 0], [0.018, 0.018, 0.02], [1.0, 1.0, 1.0], 3);
-    }
-
-    // Eyebrows (expressive for delinquent, hungry, or happy)
-    const browTilt = isDelinquent ? 0.38 : (isHungry ? -0.32 : 0.08);
-    this.drawPart([-0.23, 0.50, 1.16], [0, -0.2, -browTilt], [0.09, 0.022, 0.03], [0.45, 0.48, 0.55], 0);
-    this.drawPart([0.23, 0.50, 1.16], [0, 0.2, browTilt], [0.09, 0.022, 0.03], [0.45, 0.48, 0.55], 0);
-
-    // Front flippers (left & right)
-    this.drawPart(
-      [-0.72, -0.32, 0.36],
-      [0.2, 0.35, -0.45 + flipperFlap],
-      [0.34, 0.09, 0.20],
-      bodyCol,
-      0
-    );
-    this.drawPart(
-      [0.72, -0.32, 0.36],
-      [0.2, -0.35, 0.45 - flipperFlap],
-      [0.34, 0.09, 0.20],
-      bodyCol,
-      0
-    );
-
-    // Back flippers / tail (left & right)
-    this.drawPart(
-      [-0.24 + tailWag, -0.26, -1.12],
-      [-0.15, -0.25 + tailWag, -0.2],
-      [0.20, 0.085, 0.38],
-      bodyCol,
-      0
-    );
-    this.drawPart(
-      [0.24 + tailWag, -0.26, -1.12],
-      [-0.15, 0.25 + tailWag, 0.2],
-      [0.20, 0.085, 0.38],
-      bodyCol,
-      0
-    );
-    // Cute stubby tail center
-    this.drawPart([tailWag * 0.5, -0.10, -1.04], [0, 0, 0], [0.15, 0.13, 0.22], bodyCol, 0);
-
-    // --- 3. Evolution Form Specific 3D Features ---
+    // --- Evolution Form Specific 3D Props ---
     if (isDelinquent) {
       // Delinquent Pompadour (リーゼント) + Cool Sunglasses
-      this.drawPart([0, 0.78, 0.92], [-0.35, 0, 0], [0.24, 0.22, 0.48], [0.12, 0.11, 0.16], 1);
-      this.drawPart([0, 0.85, 1.24], [-0.15, 0, 0], [0.20, 0.20, 0.26], [0.15, 0.13, 0.20], 1);
-      // Sunglasses lenses & bridge
-      this.drawPart([-0.24, 0.38, 1.25], [0, -0.18, 0.12], [0.16, 0.09, 0.04], [0.08, 0.08, 0.12], 1);
-      this.drawPart([0.24, 0.38, 1.25], [0, 0.18, -0.12], [0.16, 0.09, 0.04], [0.08, 0.08, 0.12], 1);
-      this.drawPart([0, 0.40, 1.27], [0, 0, 0], [0.14, 0.02, 0.03], [0.85, 0.72, 0.25], 1);
+      this.drawPart([0, 0.68, 0.55], [-0.32, 0, 0], [0.24, 0.20, 0.48], LINE_BROWN, 0, 0.08);
+      this.drawPart([0, 0.74, 0.88], [-0.15, 0, 0], [0.20, 0.18, 0.25], LINE_BROWN, 0, 0.08);
+      // Sunglasses
+      this.drawPart([-0.24, 0.14, 0.98], [0, -0.15, 0.1], [0.15, 0.085, 0.03], [0.1, 0.1, 0.14], 1, 0.0);
+      this.drawPart([0.24, 0.14, 0.98], [0, 0.15, -0.1], [0.15, 0.085, 0.03], [0.1, 0.1, 0.14], 1, 0.0);
+      this.drawPart([0, 0.16, 0.99], [0, 0, 0], [0.14, 0.018, 0.02], [0.85, 0.72, 0.25], 1, 0.0);
     }
 
     if (isAngel) {
-      // Floating Golden Halo Ring & cute angel wings on back
-      const haloBob = Math.sin(this.time * 3.5) * 0.04;
-      this.drawPart([0, 0.96 + haloBob, 0.76], [0.15, 0, 0], [0.34, 0.045, 0.34], [1.0, 0.88, 0.32], 3);
-      // Little angel wings
-      const wingFlap = Math.sin(this.time * 6.0) * 0.15;
-      this.drawPart([-0.46, 0.38, -0.05], [0.2, -0.4 - wingFlap, 0.35], [0.32, 0.18, 0.07], [1.0, 0.98, 1.0], 3);
-      this.drawPart([0.46, 0.38, -0.05], [0.2, 0.4 + wingFlap, -0.35], [0.32, 0.18, 0.07], [1.0, 0.98, 1.0], 3);
+      const haloBob = Math.sin(this.time * 3.5) * 0.035;
+      this.drawPart([0, 0.86 + haloBob, 0.38], [0.1, 0, 0], [0.32, 0.04, 0.32], [1.0, 0.86, 0.28], 1, 0.06);
+      const wingFlap = Math.sin(this.time * 6.0) * 0.14;
+      this.drawPart([-0.55, 0.24, -0.12], [0.2, -0.4 - wingFlap, 0.35], [0.28, 0.16, 0.06], [1.0, 1.0, 1.0], 0, 0.12);
+      this.drawPart([0.55, 0.24, -0.12], [0.2, 0.4 + wingFlap, -0.35], [0.28, 0.16, 0.06], [1.0, 1.0, 1.0], 0, 0.12);
     }
 
-    // --- 4. Seasonal & Special 3D Accessories ---
+    // --- Seasonal & Special 3D Accessories ---
     const acc = this.gameState.accessory;
     if (acc === "santa") {
-      // Red Santa hat + white brim + white pom-pom
-      this.drawPart([0, 0.72, 0.74], [0.1, 0, 0], [0.42, 0.10, 0.42], [1.0, 1.0, 1.0], 0);
-      this.drawPart([0, 0.92, 0.70], [-0.25, 0, 0.15], [0.32, 0.32, 0.32], [0.92, 0.16, 0.22], 0);
-      this.drawPart([0.16, 1.16, 0.56], [0, 0, 0], [0.12, 0.12, 0.12], [1.0, 1.0, 1.0], 3);
+      this.drawPart([0, 0.64, 0.42], [0.1, 0, 0], [0.40, 0.09, 0.40], [1.0, 1.0, 1.0], 0, 0.09);
+      this.drawPart([0, 0.84, 0.38], [-0.25, 0, 0.15], [0.30, 0.30, 0.30], [0.92, 0.18, 0.22], 0, 0.09);
+      this.drawPart([0.15, 1.08, 0.25], [0, 0, 0], [0.11, 0.11, 0.11], [1.0, 1.0, 1.0], 0, 0.12);
     } else if (acc === "mikan") {
-      // New Year Kagami-mochi Orange (Mikan) + green leaf
-      this.drawPart([0, 0.82, 0.78], [0, 0, 0], [0.20, 0.16, 0.20], [1.0, 0.55, 0.08], 0);
-      this.drawPart([0.06, 0.97, 0.78], [0, 0, -0.4], [0.10, 0.03, 0.05], [0.22, 0.75, 0.32], 0);
+      this.drawPart([0, 0.72, 0.45], [0, 0, 0], [0.19, 0.15, 0.19], [1.0, 0.55, 0.08], 0, 0.12);
+      this.drawPart([0.06, 0.86, 0.45], [0, 0, -0.4], [0.09, 0.03, 0.05], [0.22, 0.75, 0.32], 0, 0.14);
     } else if (acc === "ribbon") {
-      // Cute pink bow ribbon on head
-      this.drawPart([-0.14, 0.78, 0.86], [0, 0, 0.3], [0.16, 0.11, 0.08], [1.0, 0.38, 0.68], 0);
-      this.drawPart([0.14, 0.78, 0.86], [0, 0, -0.3], [0.16, 0.11, 0.08], [1.0, 0.38, 0.68], 0);
-      this.drawPart([0, 0.78, 0.88], [0, 0, 0], [0.07, 0.07, 0.07], [1.0, 0.25, 0.55], 0);
+      this.drawPart([-0.13, 0.68, 0.52], [0, 0, 0.3], [0.15, 0.10, 0.07], [1.0, 0.42, 0.68], 0, 0.12);
+      this.drawPart([0.13, 0.68, 0.52], [0, 0, -0.3], [0.15, 0.10, 0.07], [1.0, 0.42, 0.68], 0, 0.12);
+      this.drawPart([0, 0.68, 0.54], [0, 0, 0], [0.065, 0.065, 0.065], [1.0, 0.28, 0.55], 0, 0.12);
     } else if (acc === "crown") {
-      // Royal Gold Crown
-      this.drawPart([0, 0.82, 0.78], [0, 0, 0], [0.26, 0.14, 0.26], [1.0, 0.82, 0.18], 1);
-      this.drawPart([0, 0.94, 0.96], [0, 0, 0], [0.05, 0.05, 0.05], [0.95, 0.20, 0.35], 3);
+      this.drawPart([0, 0.72, 0.45], [0, 0, 0], [0.24, 0.13, 0.24], [1.0, 0.82, 0.18], 0, 0.10);
     }
 
-    // --- 5. 3D Food Animation when Eating ---
+    // --- 3D Food Animation when Eating ---
     if (this.eatingTimer > 0) {
       const progress = 1.0 - (this.eatingTimer / 2.2);
       const scaleShrink = Math.max(0, 1.0 - progress * 0.85);
-      const bobY = 0.14 + Math.sin(this.time * 16) * 0.06;
-      const foodZ = 1.65 - Math.min(0.32, progress * 0.45);
+      const bobY = -0.10 + Math.sin(this.time * 16) * 0.05;
+      const foodZ = 1.35 - Math.min(0.28, progress * 0.38);
 
       if (this.eatingFoodType === "fish") {
-        // Blue/silver 3D fish
-        this.drawPart([0, bobY, foodZ], [0, 0.4, 0.1], [0.22 * scaleShrink, 0.09 * scaleShrink, 0.07 * scaleShrink], [0.35, 0.72, 0.98], 1);
-        this.drawPart([0.18 * scaleShrink, bobY, foodZ - 0.06], [0, 0.4, 0], [0.09 * scaleShrink, 0.11 * scaleShrink, 0.03 * scaleShrink], [0.25, 0.58, 0.88], 1);
+        this.drawPart([0, bobY, foodZ], [0, 0.4, 0.1], [0.20 * scaleShrink, 0.085 * scaleShrink, 0.065 * scaleShrink], [0.38, 0.75, 0.98], 0, 0.15);
+        this.drawPart([0.16 * scaleShrink, bobY, foodZ - 0.05], [0, 0.4, 0], [0.08 * scaleShrink, 0.10 * scaleShrink, 0.03 * scaleShrink], [0.28, 0.62, 0.90], 0, 0.15);
       } else if (this.eatingFoodType === "shrimp") {
-        // Coral pink shrimp
-        this.drawPart([0, bobY, foodZ], [0, 0.3, 0.3], [0.18 * scaleShrink, 0.10 * scaleShrink, 0.09 * scaleShrink], [1.0, 0.48, 0.38], 1);
+        this.drawPart([0, bobY, foodZ], [0, 0.3, 0.3], [0.17 * scaleShrink, 0.095 * scaleShrink, 0.085 * scaleShrink], [1.0, 0.50, 0.40], 0, 0.15);
       } else {
-        // Sweet pink cupcake
-        this.drawPart([0, bobY, foodZ], [0, 0, 0], [0.15 * scaleShrink, 0.14 * scaleShrink, 0.15 * scaleShrink], [1.0, 0.65, 0.85], 0);
-        this.drawPart([0, bobY + 0.12 * scaleShrink, foodZ], [0, 0, 0], [0.05 * scaleShrink, 0.05 * scaleShrink, 0.05 * scaleShrink], [0.95, 0.18, 0.28], 3);
+        this.drawPart([0, bobY, foodZ], [0, 0, 0], [0.14 * scaleShrink, 0.13 * scaleShrink, 0.14 * scaleShrink], [1.0, 0.68, 0.86], 0, 0.15);
       }
     }
   }

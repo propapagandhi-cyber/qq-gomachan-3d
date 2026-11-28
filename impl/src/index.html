@@ -625,15 +625,8 @@
 
       <canvas id="gomachan-canvas"></canvas>
 
-      <div style="width: 100%; display: flex; flex-direction: column; align-items: center; z-index: 8;">
-        <div class="cam-hint" id="touch-hint">💡 ゴマちゃんをタッチでなでなで ／ 背景スワイプで360°向き変更</div>
-        <div class="camera-bar">
-          <button class="cam-btn" id="btn-rot-left">◀ 左へ回す</button>
-          <button class="cam-btn" id="btn-cam-reset">🔄 正面</button>
-          <button class="cam-btn" id="btn-belly-roll">🐾 おなかゴロン</button>
-          <button class="cam-btn" id="btn-rot-right">右へ回す ▶</button>
-          <button class="cam-btn" id="btn-toggle-mode">🖐️ なでる優先</button>
-        </div>
+      <div style="width: 100%; display: flex; flex-direction: column; align-items: center; z-index: 8; pointer-events: none;">
+        <div class="cam-hint" id="touch-hint">💡 タッチやドラッグで360°回転＆なでなでできます</div>
       </div>
     </main>
 

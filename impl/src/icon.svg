@@ -1,28 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#a8e0ff"/>
-      <stop offset="100%" stop-color="#e3f6ff"/>
-    </linearGradient>
-  </defs>
-  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
-  <!-- Plump white Gomachan face -->
-  <ellipse cx="128" cy="142" rx="86" ry="74" fill="#ffffff"/>
-  <!-- Ears/Head curve -->
-  <ellipse cx="128" cy="126" rx="76" ry="66" fill="#ffffff"/>
-  <!-- Cute pink blush -->
-  <ellipse cx="74" cy="148" rx="16" ry="10" fill="#ff9ebb" opacity="0.75"/>
-  <ellipse cx="182" cy="148" rx="16" ry="10" fill="#ff9ebb" opacity="0.75"/>
-  <!-- Big dark eyes + catchlights -->
-  <circle cx="88" cy="124" r="15" fill="#182232"/>
-  <circle cx="83" cy="118" r="5" fill="#ffffff"/>
-  <circle cx="168" cy="124" r="15" fill="#182232"/>
-  <circle cx="163" cy="118" r="5" fill="#ffffff"/>
-  <!-- Plump muzzle & nose -->
-  <ellipse cx="116" cy="144" rx="16" ry="12" fill="#f4f9ff"/>
-  <ellipse cx="140" cy="144" rx="16" ry="12" fill="#f4f9ff"/>
-  <ellipse cx="128" cy="136" rx="9" ry="6.5" fill="#232c3d"/>
-  <path d="M 118 153 Q 128 164 138 153" stroke="#ff6b9d" stroke-width="5" fill="none" stroke-linecap="round"/>
-  <!-- Heart above head -->
-  <path d="M128 56 C120 44, 102 48, 106 63 C110 74, 128 84, 128 84 C128 84, 146 74, 150 63 C154 48, 136 44, 128 56 Z" fill="#ff6b9d"/>
+  <rect width="256" height="256" rx="56" fill="#f7fbff"/>
+  <!-- Unified Mochi Gomachan Silhouette with dark brown outline (#3b2212) -->
+  <path d="M 44 176
+           C 32 162, 34 134, 48 122
+           C 52 82, 86 56, 132 58
+           C 178 60, 204 98, 218 142
+           C 228 132, 240 136, 236 152
+           C 244 160, 244 174, 224 172
+           C 196 178, 150 184, 44 176 Z"
+        fill="#ffffff" stroke="#3b2212" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Thick Oval Eyebrows -->
+  <ellipse cx="90" cy="98" rx="11" ry="5.5" fill="#3b2212"/>
+  <ellipse cx="144" cy="98" rx="11" ry="5.5" fill="#3b2212"/>
+  <!-- Donut Eyes (Dark circle + White center) -->
+  <circle cx="90" cy="122" r="12" fill="#3b2212"/>
+  <circle cx="90" cy="122" r="5" fill="#ffffff"/>
+  <circle cx="144" cy="122" r="12" fill="#3b2212"/>
+  <circle cx="144" cy="122" r="5" fill="#ffffff"/>
+  <!-- Gray Muzzle Patch & ω Mouth -->
+  <ellipse cx="117" cy="145" rx="22" ry="13" fill="#a8a5a2"/>
+  <circle cx="117" cy="139" r="4.5" fill="#3b2212"/>
+  <path d="M 117 141 L 117 152 M 96 149 Q 106 160 117 151 Q 128 160 138 149"
+        fill="none" stroke="#3b2212" stroke-width="4.5" stroke-linecap="round"/>
+  <!-- 3 Whiskers on each cheek -->
+  <path d="M 56 140 L 72 143 M 55 149 L 71 150 M 56 158 L 72 157" stroke="#3b2212" stroke-width="4" stroke-linecap="round"/>
+  <path d="M 162 143 L 178 140 M 163 150 L 179 149 M 162 157 L 178 158" stroke="#3b2212" stroke-width="4" stroke-linecap="round"/>
 </svg>

@@ -107,36 +107,6 @@ class GomachanApp {
       this.renderUI();
     });
 
-    // Camera & Orientation controls
-    document.getElementById("btn-rot-left").addEventListener("click", () => {
-      this.scene.rotateCameraBy(-Math.PI / 3);
-    });
-    document.getElementById("btn-rot-right").addEventListener("click", () => {
-      this.scene.rotateCameraBy(Math.PI / 3);
-    });
-    document.getElementById("btn-cam-reset").addEventListener("click", () => {
-      this.scene.resetCamera();
-    });
-    document.getElementById("btn-belly-roll").addEventListener("click", () => {
-      this.scene.toggleBellyRoll();
-      this.sound.playCry("belly_joy", this.state);
-      this.setBubbleMessage("キュルル〜〜♡（コロンとおなかを見せたキュー！）");
-    });
-
-    this.btnToggleMode.addEventListener("click", () => {
-      this.interactionMode = this.interactionMode === "touch" ? "rotate" : "touch";
-      this.scene.setInteractionMode(this.interactionMode);
-      if (this.interactionMode === "rotate") {
-        this.btnToggleMode.textContent = "🎥 向き変更モード中";
-        this.btnToggleMode.classList.add("mode-active");
-        this.touchHint.textContent = "🎥 画面のどこをドラッグしても360°ぐるぐる向きを変えられます";
-      } else {
-        this.btnToggleMode.textContent = "🖐️ なでる優先";
-        this.btnToggleMode.classList.remove("mode-active");
-        this.touchHint.textContent = "💡 ゴマちゃんをタッチでなでなで ／ 背景スワイプで360°向き変更";
-      }
-    });
-
     // Food buttons
     document.querySelectorAll(".food-btn").forEach((btn) => {
       btn.addEventListener("click", () => {

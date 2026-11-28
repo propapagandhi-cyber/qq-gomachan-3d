@@ -162,9 +162,9 @@ export const COLOR_VARIANTS = {
   white: {
     id: "white",
     name: "純白ゴマちゃん",
-    bodyColor: [0.97, 0.98, 1.0],
+    bodyColor: [1.0, 1.0, 1.0],
     bellyColor: [1.0, 1.0, 1.0],
-    spotColor: [0.78, 0.82, 0.88]
+    spotColor: [0.85, 0.88, 0.92]
   },
   sakura: {
     id: "sakura",

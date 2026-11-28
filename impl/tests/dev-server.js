@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SRC_DIR = path.resolve(__dirname, "../src");
-const PORT = Number(process.env.PORT || 8766);
+const PORT = Number(process.env.PORT || 8788);
 
 const MIME_TYPES = {
   ".html": "text/html; charset=utf-8",
@@ -41,6 +41,6 @@ const server = http.createServer((req, res) => {
   });
 });
 
-server.listen(PORT, "0.0.0.0", () => {
+server.listen(PORT, () => {
   console.log(`QQ Gomachan 3D server running at http://localhost:${PORT}/`);
 });
