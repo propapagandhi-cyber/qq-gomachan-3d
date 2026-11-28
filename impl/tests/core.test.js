@@ -15,7 +15,7 @@ import {
   decodeBackupData,
   chooseBetterSave
 } from "../src/storage.js";
-import { buildGlottalWaveCoeffs } from "../src/sound.js";
+import { VOICE_CLIPS, computePlaybackRate } from "../src/sound.js";
 
 test("createInitialState initializes Gomachan with healthy fullness and mood", () => {
   const t0 = Date.UTC(2026, 10, 28, 0, 0, 0);
@@ -189,12 +189,12 @@ test("chooseBetterSave recovers from IndexedDB mirror when localStorage is missi
   assert.equal(chooseBetterSave(null, null), null);
 });
 
-test("buildGlottalWaveCoeffs produces smooth decaying harmonic spectrum", () => {
-  const { real, imag } = buildGlottalWaveCoeffs(16, 1.45);
-  assert.equal(real.length, 17);
-  assert.equal(imag[0], 0);
-  assert.ok(imag[1] > imag[2]);
-  assert.ok(imag[2] > imag[4]);
-  assert.ok(imag[4] > imag[10]);
-  assert.ok(imag[16] > 0);
+test("VOICE_CLIPS and computePlaybackRate provide bounded cute pitch adjustments", () => {
+  assert.ok(VOICE_CLIPS.includes("happy_long"));
+  assert.ok(VOICE_CLIPS.includes("eating"));
+  assert.equal(computePlaybackRate({ form: "baby", voiceVariant: "normal" }), 1.0);
+  const fairyRate = computePlaybackRate({ form: "angel", voiceVariant: "fairy" });
+  const huskyRate = computePlaybackRate({ form: "delinquent", voiceVariant: "husky" });
+  assert.ok(fairyRate > 1.05 && fairyRate <= 1.28);
+  assert.ok(huskyRate >= 0.76 && huskyRate < 0.95);
 });
