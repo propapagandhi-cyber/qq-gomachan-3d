@@ -35,7 +35,7 @@
 # 単体テストの実行
 node --test "impl/tests/*.test.js"
 
-# ローカル開発サーバーの起動 (http://localhost:8766/)
+# ローカル開発サーバーの起動 (http://localhost:8788/)
 node impl/tests/dev-server.js
 ```
 
