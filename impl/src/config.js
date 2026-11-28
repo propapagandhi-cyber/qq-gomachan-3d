@@ -201,33 +201,33 @@ export const VOICE_VARIANTS = {
     id: "normal",
     name: "いつものキューキュー声",
     pitchOffset: 1.0,
-    vibratoDepth: 15,
-    vibratoRate: 12,
-    waveform: "sine"
+    vibratoDepth: 9,
+    vibratoRate: 6.2,
+    waveform: "glottal"
   },
   fairy: {
     id: "fairy",
     name: "妖精ハイトーンボイス",
-    pitchOffset: 1.32,
-    vibratoDepth: 25,
-    vibratoRate: 16,
-    waveform: "sine"
+    pitchOffset: 1.18,
+    vibratoDepth: 13,
+    vibratoRate: 6.8,
+    waveform: "glottal"
   },
   husky: {
     id: "husky",
     name: "寝起きハスキー低音ボイス",
-    pitchOffset: 0.72,
-    vibratoDepth: 10,
-    vibratoRate: 8,
-    waveform: "triangle"
+    pitchOffset: 0.78,
+    vibratoDepth: 8,
+    vibratoRate: 5.2,
+    waveform: "soft"
   },
   opera: {
     id: "opera",
     name: "オペラ歌手ビブラート",
-    pitchOffset: 1.08,
-    vibratoDepth: 55,
-    vibratoRate: 7,
-    waveform: "triangle"
+    pitchOffset: 1.04,
+    vibratoDepth: 32,
+    vibratoRate: 6.0,
+    waveform: "glottal"
   }
 };
 

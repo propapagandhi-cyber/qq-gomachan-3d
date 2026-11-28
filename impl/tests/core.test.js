@@ -10,6 +10,12 @@ import {
   triggerRandomEvent,
   getStatusSummary
 } from "../src/core.js";
+import {
+  encodeBackupCode,
+  decodeBackupData,
+  chooseBetterSave
+} from "../src/storage.js";
+import { buildGlottalWaveCoeffs } from "../src/sound.js";
 
 test("createInitialState initializes Gomachan with healthy fullness and mood", () => {
   const t0 = Date.UTC(2026, 10, 28, 0, 0, 0);
@@ -144,4 +150,51 @@ test("evaluateEvolution blocks evolution before 45 affection", () => {
   const evo = evaluateEvolution(base);
   assert.equal(evo.canEvolve, false);
   assert.equal(evo.recommendedForm, "baby");
+});
+
+test("encodeBackupCode and decodeBackupData roundtrip state safely", () => {
+  const t0 = Date.UTC(2026, 10, 28, 3, 0, 0);
+  const state = createInitialState(t0);
+  state.affection = 88;
+  state.form = "angel";
+  state.colorVariant = "sakura";
+  state.careStats.bellyPets = 14;
+
+  const code = encodeBackupCode(state);
+  assert.ok(code.startsWith("GOMA1:"));
+
+  const restored = decodeBackupData(code, t0);
+  assert.equal(restored.affection, 88);
+  assert.equal(restored.form, "angel");
+  assert.equal(restored.colorVariant, "sakura");
+  assert.equal(restored.careStats.bellyPets, 14);
+
+  // Raw JSON file format also supported
+  const fromJson = decodeBackupData(JSON.stringify(state), t0);
+  assert.equal(fromJson.affection, 88);
+
+  // Invalid strings throw friendly errors
+  assert.throws(() => decodeBackupData(""), /空/);
+  assert.throws(() => decodeBackupData("GOMA1:!!!invalid"), /正しくありません|失敗/);
+  assert.throws(() => decodeBackupData('{"hello":"world"}'), /セーブデータではありません/);
+});
+
+test("chooseBetterSave recovers from IndexedDB mirror when localStorage is missing or older", () => {
+  const older = { lastUpdatedAt: 1000, affection: 10 };
+  const newer = { lastUpdatedAt: 2000, affection: 25 };
+
+  assert.equal(chooseBetterSave(null, newer), newer);
+  assert.equal(chooseBetterSave(older, newer), newer);
+  assert.equal(chooseBetterSave(newer, older), newer);
+  assert.equal(chooseBetterSave(null, null), null);
+});
+
+test("buildGlottalWaveCoeffs produces smooth decaying harmonic spectrum", () => {
+  const { real, imag } = buildGlottalWaveCoeffs(16, 1.45);
+  assert.equal(real.length, 17);
+  assert.equal(imag[0], 0);
+  assert.ok(imag[1] > imag[2]);
+  assert.ok(imag[2] > imag[4]);
+  assert.ok(imag[4] > imag[10]);
+  assert.ok(imag[16] > 0);
 });

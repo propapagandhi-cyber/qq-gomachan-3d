@@ -603,6 +603,55 @@
       box-shadow: none;
       cursor: not-allowed;
     }
+
+    .backup-status {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #2b7a55;
+      background: #e7f9f0;
+      border: 1.5px solid #9fdcc0;
+      border-radius: 12px;
+      padding: 6px 10px;
+      line-height: 1.4;
+    }
+
+    .backup-restore-box {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .backup-restore-box.open {
+      display: flex;
+    }
+
+    .backup-textarea {
+      width: 100%;
+      min-height: 76px;
+      border: 1.8px solid var(--line-brown);
+      border-radius: 12px;
+      padding: 8px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      color: var(--line-brown);
+      background: #f9fdff;
+      resize: vertical;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .backup-feedback {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: #2b85cf;
+      min-height: 16px;
+      line-height: 1.35;
+    }
+
+    .backup-feedback.error {
+      color: #d64545;
+    }
   </style>
 </head>
 <body>
@@ -831,6 +880,27 @@
         <h3 class="section-title">毛色 ＆ 声変わり切替</h3>
         <div class="pill-grid" id="color-pills"></div>
         <div class="pill-grid" id="voice-pills" style="margin-top:4px;"></div>
+      </div>
+
+      <!-- Data Protection & Backup -->
+      <div class="section-card">
+        <h3 class="section-title">データ保護・バックアップ（消えない対策）</h3>
+        <div class="backup-status" id="storage-status-text">自動二重保存（端末＋IndexedDB）ON</div>
+        <p style="margin:0; font-size:11.5px; font-weight:700; color:#5a4132; line-height:1.45;">
+          端末に二重保存しています。さらに「ホーム画面に追加」＋ときどき下のコードやファイルをメモ・Googleドライブに保存しておけば、機種変更や履歴削除でも復元できます。
+        </p>
+        <div class="pill-grid">
+          <button class="choice-pill" id="btn-copy-backup">引き継ぎコードをコピー</button>
+          <button class="choice-pill" id="btn-toggle-restore">コードから復元</button>
+          <button class="choice-pill" id="btn-download-backup">ファイル保存 (.json)</button>
+          <button class="choice-pill" id="btn-upload-backup">ファイルから復元</button>
+        </div>
+        <input type="file" id="input-backup-file" accept=".json,.txt,application/json,text/plain" style="display:none;">
+        <div class="backup-restore-box" id="restore-box">
+          <textarea class="backup-textarea" id="restore-code-input" placeholder="ここに GOMA1:... の引き継ぎコードを貼り付け"></textarea>
+          <button class="action-btn-primary" id="btn-apply-restore">このデータでゴマちゃんを復元する</button>
+        </div>
+        <div class="backup-feedback" id="backup-feedback"></div>
       </div>
     </div>
   </div>

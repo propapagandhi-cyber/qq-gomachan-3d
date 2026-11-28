@@ -1,6 +1,5 @@
 // Main UI & Application Controller for "さわれる！QQゴマちゃん 3D"
 
-import { STORAGE_KEY } from "./config.js";
 import {
   createInitialState,
   normalizeState,
@@ -15,13 +14,25 @@ import {
   VOICE_VARIANTS,
   SEASON_ACCESSORIES
 } from "./core.js";
+import {
+  readFromLocalStorage,
+  readFromIndexedDB,
+  saveStateDurable,
+  chooseBetterSave,
+  requestPersistentStorage,
+  encodeBackupCode,
+  decodeBackupData
+} from "./storage.js";
 import { GomachanSoundEngine } from "./sound.js";
 import { Gomachan3DScene } from "./gomachan3d.js";
 
 class GomachanApp {
   constructor() {
     this.sound = new GomachanSoundEngine();
-    this.state = this.loadState();
+    this.storageMeta = { supported: false, persisted: false, recoveredFromIdb: false };
+    const { state, rawLocal } = this.loadStateSync();
+    this.state = state;
+    this.initialLocalRaw = rawLocal;
 
     this.initDOMElements();
     this.initAmbientDecor();
@@ -36,24 +47,49 @@ class GomachanApp {
     this.bindUIEvents();
     this.renderUI();
     this.startLoops();
+    this.initDurableStorage();
   }
 
-  loadState() {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        const normalized = normalizeState(parsed, Date.now());
-        return applyTimePassage(normalized, Date.now());
+  loadStateSync() {
+    const rawLocal = readFromLocalStorage();
+    if (rawLocal) {
+      const normalized = normalizeState(rawLocal, Date.now());
+      return { state: applyTimePassage(normalized, Date.now()), rawLocal };
+    }
+    return { state: createInitialState(Date.now()), rawLocal: null };
+  }
+
+  async initDurableStorage() {
+    // 1. Request persistent storage so Android Chrome doesn't evict data automatically
+    const persistRes = await requestPersistentStorage();
+    this.storageMeta.supported = persistRes.supported;
+    this.storageMeta.persisted = persistRes.persisted;
+
+    // 2. Check IndexedDB mirror to automatically recover if localStorage was wiped
+    const idbRaw = await readFromIndexedDB();
+    if (idbRaw) {
+      const better = chooseBetterSave(this.initialLocalRaw, idbRaw);
+      if (better === idbRaw) {
+        const normalized = normalizeState(idbRaw, Date.now());
+        this.state = applyTimePassage(normalized, Date.now());
+        this.storageMeta.recoveredFromIdb = true;
+        this.scene.setGameState(this.state);
+        this.saveState();
+        this.renderUI();
+      } else {
+        // Keep IndexedDB up to date with current localStorage state
+        this.saveState();
       }
-    } catch (_) {}
-    return createInitialState(Date.now());
+    } else if (this.initialLocalRaw) {
+      // Seed IndexedDB mirror for existing players upgrading from v1
+      this.saveState();
+    }
+
+    this.updateStorageStatusText();
   }
 
   saveState() {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.state));
-    } catch (_) {}
+    saveStateDurable(this.state);
   }
 
   initDOMElements() {
@@ -76,6 +112,11 @@ class GomachanApp {
     this.evoReasonText = document.getElementById("evo-reason-text");
     this.btnEvolveNow = document.getElementById("btn-evolve-now");
     this.careStatsGrid = document.getElementById("care-stats-grid");
+    this.storageStatusText = document.getElementById("storage-status-text");
+    this.restoreBox = document.getElementById("restore-box");
+    this.restoreCodeInput = document.getElementById("restore-code-input");
+    this.backupFeedback = document.getElementById("backup-feedback");
+    this.inputBackupFile = document.getElementById("input-backup-file");
   }
 
   initAmbientDecor() {
@@ -173,6 +214,104 @@ class GomachanApp {
       this.sound.setMuted(!this.sound.muted);
       btnSoundToggle.textContent = this.sound.muted ? "音声：OFF" : "音声：ON";
     });
+
+    // Data protection & backup controls
+    document.getElementById("btn-copy-backup").addEventListener("click", async () => {
+      const code = encodeBackupCode(this.state);
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(code);
+          this.showBackupFeedback("引き継ぎコードをコピーしました！メモ帳やLINE Keepに貼って保管できます。", false);
+          return;
+        }
+      } catch (_) {}
+      // Fallback: show in textarea so user can copy manually
+      this.restoreBox.classList.add("open");
+      this.restoreCodeInput.value = code;
+      this.restoreCodeInput.focus();
+      this.restoreCodeInput.select();
+      this.showBackupFeedback("下の枠にコードを表示しました。全選択してコピーして保管してください。", false);
+    });
+
+    document.getElementById("btn-toggle-restore").addEventListener("click", () => {
+      const opening = !this.restoreBox.classList.contains("open");
+      this.restoreBox.classList.toggle("open", opening);
+      if (opening) {
+        this.restoreCodeInput.value = "";
+        this.restoreCodeInput.focus();
+      }
+    });
+
+    document.getElementById("btn-apply-restore").addEventListener("click", () => {
+      this.applyRestoredText(this.restoreCodeInput.value);
+    });
+
+    document.getElementById("btn-download-backup").addEventListener("click", () => {
+      try {
+        const now = new Date();
+        const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+        const json = JSON.stringify(this.state, null, 2);
+        const blob = new Blob([json], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `gomachan-backup-${stamp}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        this.showBackupFeedback(`バックアップファイル（gomachan-backup-${stamp}.json）を保存しました！`, false);
+      } catch (_) {
+        this.showBackupFeedback("ファイル保存に失敗しました。代わりに「引き継ぎコードをコピー」をお試しください。", true);
+      }
+    });
+
+    document.getElementById("btn-upload-backup").addEventListener("click", () => {
+      this.inputBackupFile.value = "";
+      this.inputBackupFile.click();
+    });
+
+    this.inputBackupFile.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        this.applyRestoredText(text);
+      } catch (_) {
+        this.showBackupFeedback("ファイルの読み込みに失敗しました。", true);
+      }
+    });
+  }
+
+  applyRestoredText(rawText) {
+    try {
+      const restored = decodeBackupData(rawText, Date.now());
+      this.state = applyTimePassage(restored, Date.now());
+      this.scene.setGameState(this.state);
+      this.saveState();
+      this.renderUI();
+      this.renderModalContent();
+      this.sound.playCry("happy_long", this.state);
+      this.restoreBox.classList.remove("open");
+      this.showBackupFeedback(`ゴマちゃんを復元しました！（なかよし度 ${this.state.affection} pt）`, false);
+    } catch (err) {
+      this.showBackupFeedback(err.message || "復元に失敗しました。", true);
+    }
+  }
+
+  showBackupFeedback(msg, isError) {
+    if (!this.backupFeedback) return;
+    this.backupFeedback.textContent = msg;
+    this.backupFeedback.classList.toggle("error", Boolean(isError));
+  }
+
+  updateStorageStatusText() {
+    if (!this.storageStatusText) return;
+    const persistLabel = this.storageMeta.persisted
+      ? "永続化：保護済み（自動消去ブロックON）"
+      : "永続化：標準（ホーム画面に追加すると保護が強化されます）";
+    const recoveredNote = this.storageMeta.recoveredFromIdb ? " ／ 予備データから自動復旧しました！" : "";
+    this.storageStatusText.textContent = `自動二重保存（端末＋IndexedDB）ON ／ ${persistLabel}${recoveredNote}`;
   }
 
   handlePartInteraction(partId, actionType, clientX, clientY) {
@@ -269,6 +408,7 @@ class GomachanApp {
 
   openModal() {
     this.renderModalContent();
+    this.updateStorageStatusText();
     this.modalBackdrop.classList.add("open");
   }
 
