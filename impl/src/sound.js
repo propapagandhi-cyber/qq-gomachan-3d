@@ -5,7 +5,7 @@
 
 import { EVOLUTION_FORMS, VOICE_VARIANTS } from "./config.js";
 
-export const AUDIO_VERSION = "v5";
+export const AUDIO_VERSION = "v6";
 
 export const VOICE_CLIPS = [
   "cute_short",
@@ -71,10 +71,94 @@ export class GomachanSoundEngine {
     const ctx = this.ensureContext();
     if (!ctx) return;
     this.stopActiveVoices();
+    if (clipId === "legacy_sine") {
+      this.playLegacySineSample();
+      return;
+    }
+    if (clipId === "legacy_formant") {
+      this.playLegacyFormantSample();
+      return;
+    }
     this.getDecodedBuffer(clipId).then((buf) => {
       if (this.muted || !buf) return;
       this.playBuffer(buf, { startDelay: 0, rate: 1.0, volume: 0.96, operaVibrato: false });
     });
+  }
+
+  /**
+   * Ver.1 legacy pure Web Audio sine-wave cry for side-by-side comparison.
+   */
+  playLegacySineSample() {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterOut) return;
+    const playOne = (delay, dur, f0, fPeak, fEnd) => {
+      const t0 = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(f0, t0);
+      osc.frequency.exponentialRampToValueAtTime(fPeak, t0 + dur * 0.32);
+      osc.frequency.exponentialRampToValueAtTime(fEnd, t0 + dur);
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.001, t0);
+      env.gain.linearRampToValueAtTime(0.22, t0 + 0.03);
+      env.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+      osc.connect(env);
+      env.connect(this.masterOut);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    };
+    playOne(0, 0.22, 840, 1340, 1120);
+    playOne(0.25, 0.34, 920, 1490, 1180);
+  }
+
+  /**
+   * Ver.2 legacy Web Audio formant synth cry for side-by-side comparison.
+   */
+  playLegacyFormantSample() {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterOut) return;
+    const real = new Float32Array(17);
+    const imag = new Float32Array(17);
+    for (let n = 1; n <= 16; n++) imag[n] = 1 / Math.pow(n, 1.45);
+    const wave = ctx.createPeriodicWave(real, imag);
+
+    const playOne = (delay, dur, f0, fPeak, fEnd) => {
+      const t0 = ctx.currentTime + delay;
+      const osc = ctx.createOscillator();
+      osc.setPeriodicWave(wave);
+      osc.frequency.setValueAtTime(f0, t0);
+      osc.frequency.exponentialRampToValueAtTime(fPeak, t0 + dur * 0.34);
+      osc.frequency.exponentialRampToValueAtTime(fEnd, t0 + dur);
+
+      const f1 = ctx.createBiquadFilter();
+      f1.type = "bandpass";
+      f1.frequency.setValueAtTime(370, t0);
+      f1.frequency.exponentialRampToValueAtTime(450, t0 + 0.07);
+      f1.Q.setValueAtTime(3.6, t0);
+
+      const f2 = ctx.createBiquadFilter();
+      f2.type = "bandpass";
+      f2.frequency.setValueAtTime(3050, t0);
+      f2.frequency.exponentialRampToValueAtTime(1580, t0 + 0.07);
+      f2.Q.setValueAtTime(4.8, t0);
+
+      const env = ctx.createGain();
+      env.gain.setValueAtTime(0.001, t0);
+      env.gain.linearRampToValueAtTime(0.38, t0 + 0.02);
+      env.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+
+      osc.connect(f1);
+      osc.connect(f2);
+      f1.connect(env);
+      f2.connect(env);
+      env.connect(this.masterOut);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.02);
+    };
+    playOne(0, 0.17, 530, 730, 640);
+    playOne(0.21, 0.27, 575, 800, 705);
   }
 
   ensureContext() {
