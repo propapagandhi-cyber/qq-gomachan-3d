@@ -9,7 +9,8 @@ import {
   EVOLUTION_FORMS,
   COLOR_VARIANTS,
   VOICE_VARIANTS,
-  SEASON_ACCESSORIES
+  SEASON_ACCESSORIES,
+  RENDER_STYLES
 } from "./config.js";
 
 export function clamp(val, min, max) {
@@ -19,7 +20,7 @@ export function clamp(val, min, max) {
 export function createInitialState(nowMs = Date.now()) {
   const seasonAcc = detectSeasonalAccessory(new Date(nowMs));
   return {
-    schema: 1,
+    schema: 2,
     name: "ゴマちゃん",
     createdAt: nowMs,
     lastUpdatedAt: nowMs,
@@ -30,6 +31,7 @@ export function createInitialState(nowMs = Date.now()) {
     colorVariant: "white",
     voiceVariant: "normal",
     accessory: seasonAcc,
+    renderStyle: "illust",
     activeEventBanner: seasonAcc !== "none" ? getSeasonalBannerText(seasonAcc) : null,
     careStats: {
       headPets: 0,
@@ -41,6 +43,42 @@ export function createInitialState(nowMs = Date.now()) {
       snackFeeds: 0,
       overfeeds: 0,
       hungryMinutes: 0
+    }
+  };
+}
+
+/**
+ * Safely migrates and normalizes a loaded save object from localStorage.
+ */
+export function normalizeState(raw, nowMs = Date.now()) {
+  const base = createInitialState(nowMs);
+  if (!raw || typeof raw !== "object" || typeof raw.fullness !== "number") {
+    return base;
+  }
+
+  const form = EVOLUTION_FORMS[raw.form] ? raw.form : base.form;
+  const colorVariant = COLOR_VARIANTS[raw.colorVariant] ? raw.colorVariant : base.colorVariant;
+  const voiceVariant = VOICE_VARIANTS[raw.voiceVariant] ? raw.voiceVariant : base.voiceVariant;
+  const accessory = SEASON_ACCESSORIES[raw.accessory] ? raw.accessory : base.accessory;
+  const renderStyle = RENDER_STYLES[raw.renderStyle] ? raw.renderStyle : base.renderStyle;
+
+  return {
+    ...base,
+    name: typeof raw.name === "string" && raw.name.trim() ? raw.name : base.name,
+    createdAt: typeof raw.createdAt === "number" ? raw.createdAt : base.createdAt,
+    lastUpdatedAt: typeof raw.lastUpdatedAt === "number" ? raw.lastUpdatedAt : nowMs,
+    fullness: clamp(raw.fullness, 0, 100),
+    mood: clamp(typeof raw.mood === "number" ? raw.mood : base.mood, 0, 100),
+    affection: Math.max(0, Math.round(typeof raw.affection === "number" ? raw.affection : 0)),
+    form,
+    colorVariant,
+    voiceVariant,
+    accessory,
+    renderStyle,
+    activeEventBanner: typeof raw.activeEventBanner === "string" ? raw.activeEventBanner : null,
+    careStats: {
+      ...base.careStats,
+      ...(raw.careStats && typeof raw.careStats === "object" ? raw.careStats : {})
     }
   };
 }
@@ -407,5 +445,6 @@ export {
   EVOLUTION_FORMS,
   COLOR_VARIANTS,
   VOICE_VARIANTS,
-  SEASON_ACCESSORIES
+  SEASON_ACCESSORIES,
+  RENDER_STYLES
 };

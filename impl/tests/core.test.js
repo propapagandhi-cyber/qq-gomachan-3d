@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   createInitialState,
+  normalizeState,
   applyTimePassage,
   interactWithPart,
   feedGomachan,
@@ -115,4 +116,33 @@ test("getStatusSummary reflects hungry state accurately", () => {
   state.fullness = 20;
   const summary = getStatusSummary(state);
   assert.equal(summary.statusTag, "おなかすいた");
+});
+
+test("normalizeState safely migrates legacy schema v1 saves and invalid fields", () => {
+  const t0 = Date.UTC(2026, 10, 28, 0, 0, 0);
+  const legacy = {
+    schema: 1,
+    fullness: 120,
+    mood: -10,
+    form: "unknown_form",
+    colorVariant: "sakura",
+    careStats: { headPets: 5 }
+  };
+  const migrated = normalizeState(legacy, t0);
+  assert.equal(migrated.schema, 2);
+  assert.equal(migrated.fullness, 100);
+  assert.equal(migrated.mood, 0);
+  assert.equal(migrated.form, "baby");
+  assert.equal(migrated.colorVariant, "sakura");
+  assert.equal(migrated.renderStyle, "illust");
+  assert.equal(migrated.careStats.headPets, 5);
+  assert.equal(migrated.careStats.bellyPets, 0);
+});
+
+test("evaluateEvolution blocks evolution before 45 affection", () => {
+  const base = createInitialState();
+  base.affection = 20;
+  const evo = evaluateEvolution(base);
+  assert.equal(evo.canEvolve, false);
+  assert.equal(evo.recommendedForm, "baby");
 });

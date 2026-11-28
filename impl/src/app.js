@@ -3,6 +3,7 @@
 import { STORAGE_KEY } from "./config.js";
 import {
   createInitialState,
+  normalizeState,
   applyTimePassage,
   interactWithPart,
   feedGomachan,
@@ -12,7 +13,8 @@ import {
   EVOLUTION_FORMS,
   COLOR_VARIANTS,
   VOICE_VARIANTS,
-  SEASON_ACCESSORIES
+  SEASON_ACCESSORIES,
+  RENDER_STYLES
 } from "./core.js";
 import { GomachanSoundEngine } from "./sound.js";
 import { Gomachan3DScene } from "./gomachan3d.js";
@@ -21,9 +23,9 @@ class GomachanApp {
   constructor() {
     this.sound = new GomachanSoundEngine();
     this.state = this.loadState();
-    this.interactionMode = "touch"; // "touch" | "rotate"
 
     this.initDOMElements();
+    this.initAmbientDecor();
     this.scene = new Gomachan3DScene(this.canvas, {
       onPartInteract: (partId, actionType, clientX, clientY) => {
         this.handlePartInteraction(partId, actionType, clientX, clientY);
@@ -42,9 +44,8 @@ class GomachanApp {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed.fullness === "number") {
-          return applyTimePassage(parsed, Date.now());
-        }
+        const normalized = normalizeState(parsed, Date.now());
+        return applyTimePassage(normalized, Date.now());
       }
     } catch (_) {}
     return createInitialState(Date.now());
@@ -57,6 +58,7 @@ class GomachanApp {
   }
 
   initDOMElements() {
+    this.ambientDecor = document.getElementById("ambient-decor");
     this.canvas = document.getElementById("gomachan-canvas");
     this.formBadge = document.getElementById("form-badge");
     this.fullnessVal = document.getElementById("fullness-val");
@@ -73,9 +75,26 @@ class GomachanApp {
     this.particleLayer = document.getElementById("particle-layer");
     this.modalBackdrop = document.getElementById("modal-backdrop");
     this.evoReasonText = document.getElementById("evo-reason-text");
+    this.btnEvolveNow = document.getElementById("btn-evolve-now");
     this.careStatsGrid = document.getElementById("care-stats-grid");
-    this.btnToggleMode = document.getElementById("btn-toggle-mode");
-    this.touchHint = document.getElementById("touch-hint");
+    this.btnStyleToggle = document.getElementById("btn-style-toggle");
+  }
+
+  initAmbientDecor() {
+    if (!this.ambientDecor) return;
+    const count = 14;
+    for (let i = 0; i < count; i++) {
+      const flake = document.createElement("span");
+      flake.className = "ambient-dot";
+      const size = 6 + (i % 4) * 4;
+      flake.style.width = `${size}px`;
+      flake.style.height = `${size}px`;
+      flake.style.left = `${(i * 7.4 + 3) % 96}%`;
+      flake.style.animationDuration = `${9 + (i % 5) * 3}s`;
+      flake.style.animationDelay = `${-(i * 1.3)}s`;
+      flake.style.opacity = `${0.25 + (i % 3) * 0.14}`;
+      this.ambientDecor.appendChild(flake);
+    }
   }
 
   bindUIEvents() {
@@ -91,6 +110,18 @@ class GomachanApp {
       this.openModal();
     });
 
+    if (this.btnStyleToggle) {
+      this.btnStyleToggle.addEventListener("click", () => {
+        const nextStyle = this.state.renderStyle === "plush" ? "illust" : "plush";
+        this.state.renderStyle = nextStyle;
+        this.scene.setGameState(this.state);
+        this.saveState();
+        this.renderUI(false);
+        const cfg = RENDER_STYLES[nextStyle];
+        this.setBubbleMessage(`${cfg.shortLabel} に切り替えたキュー♪（${cfg.description}）`);
+      });
+    }
+
     document.getElementById("btn-close-modal").addEventListener("click", () => {
       this.modalBackdrop.classList.remove("open");
     });
@@ -104,7 +135,7 @@ class GomachanApp {
     document.getElementById("btn-clear-event").addEventListener("click", () => {
       this.state.activeEventBanner = null;
       this.saveState();
-      this.renderUI();
+      this.renderUI(false);
     });
 
     // Food buttons
@@ -116,9 +147,10 @@ class GomachanApp {
     });
 
     // Modal controls
-    document.getElementById("btn-evolve-now").addEventListener("click", () => {
+    this.btnEvolveNow.addEventListener("click", () => {
       const evo = evaluateEvolution(this.state);
-      const targetForm = evo.recommendedForm === "baby" ? "angel" : evo.recommendedForm;
+      if (!evo.canEvolve) return;
+      const targetForm = evo.recommendedForm;
       this.state.form = targetForm;
       const formObj = EVOLUTION_FORMS[targetForm];
       this.state.activeEventBanner = `🎉 進化イベント：「${formObj.name}」に進化したキュー！`;
@@ -163,14 +195,11 @@ class GomachanApp {
     this.scene.setGameState(this.state);
     this.saveState();
 
-    // Sound effect
     this.sound.playCry(reaction.cryType, this.state);
 
-    // Update UI bubble & last touched part label
     this.lastTouchPart.textContent = `触った部位：${reaction.partLabel}（${actionType === "stroke" ? "なでなで" : "タッチ"}）`;
     this.setBubbleMessage(reaction.message);
 
-    // Floating heart/note particle
     const icons = actionType === "stroke"
       ? ["💖 なでなで♪", "💕 キュ〜〜♪", "✨ ごきげん+" + reaction.moodDelta]
       : ["💗 キュー♪", "🎵 " + reaction.partLabel, "💓 +" + reaction.moodDelta];
@@ -222,6 +251,11 @@ class GomachanApp {
     const formCfg = EVOLUTION_FORMS[this.state.form] || EVOLUTION_FORMS.baby;
     this.formBadge.textContent = formCfg.badge;
 
+    if (this.btnStyleToggle) {
+      const styleCfg = RENDER_STYLES[this.state.renderStyle] || RENDER_STYLES.illust;
+      this.btnStyleToggle.textContent = styleCfg.shortLabel;
+    }
+
     const fullness = Math.round(this.state.fullness);
     const mood = Math.round(this.state.mood);
 
@@ -260,6 +294,10 @@ class GomachanApp {
   renderModalContent() {
     const evo = evaluateEvolution(this.state);
     this.evoReasonText.textContent = evo.reason;
+    this.btnEvolveNow.disabled = !evo.canEvolve;
+    this.btnEvolveNow.textContent = evo.canEvolve
+      ? `✨ 「${EVOLUTION_FORMS[evo.recommendedForm].name}」に進化する！`
+      : "🔒 なかよし度 45pt で進化解放（下でいつでもプレビュー可）";
 
     const cs = this.state.careStats || {};
     this.careStatsGrid.innerHTML = "";
@@ -276,6 +314,25 @@ class GomachanApp {
       div.className = "stat-chip";
       div.innerHTML = `<span>${k}</span><span>${v}</span>`;
       this.careStatsGrid.appendChild(div);
+    }
+
+    // Render Style switcher pills (Illustration vs Plush comparison!)
+    const stylePills = document.getElementById("style-pills");
+    if (stylePills) {
+      stylePills.innerHTML = "";
+      Object.values(RENDER_STYLES).forEach((s) => {
+        const btn = document.createElement("button");
+        btn.className = "choice-pill" + (this.state.renderStyle === s.id ? " active" : "");
+        btn.textContent = s.shortLabel + "（" + (s.id === "illust" ? "フラット" : "立体ツヤ") + "）";
+        btn.addEventListener("click", () => {
+          this.state.renderStyle = s.id;
+          this.scene.setGameState(this.state);
+          this.saveState();
+          this.renderUI(false);
+          this.renderModalContent();
+        });
+        stylePills.appendChild(btn);
+      });
     }
 
     // Form switcher pills
