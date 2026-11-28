@@ -1,16 +1,19 @@
-// Real anime-voice audio engine for "さわれる！QQゴマちゃん 3D"
-// Plays pre-rendered cute baby-seal "キューキュー♪" MP3 clips (VOICEVOX:ずんだもん base)
-// via Web Audio API AudioBufferSourceNode for zero-latency mobile playback, smooth voice
-// overlap handling, and expressive pitch/vibrato adjustments per evolution & voice variant.
+// Real Gomachan voice audio engine for "さわれる！QQゴマちゃん 3D"
+// Plays hand-trimmed real baby-seal "キューキュー♪" MP3 clips via Web Audio API
+// AudioBufferSourceNode for zero-latency mobile playback, smooth voice overlap handling,
+// natural variation rotation, and expressive pitch/vibrato adjustments per evolution & voice variant.
 
 import { EVOLUTION_FORMS, VOICE_VARIANTS } from "./config.js";
 
-export const AUDIO_VERSION = "v6";
+export const AUDIO_VERSION = "v7";
 
 export const VOICE_CLIPS = [
   "cute_short",
+  "cute_short_2",
   "happy_long",
+  "happy_long_2",
   "belly_joy",
+  "belly_joy_2",
   "purr",
   "surprised",
   "hungry",
@@ -18,6 +21,31 @@ export const VOICE_CLIPS = [
   "angel_joy",
   "delinquent_cool"
 ];
+
+export const CLIP_VARIANTS = {
+  cute_short: ["cute_short", "cute_short_2"],
+  happy_long: ["happy_long", "happy_long_2"],
+  belly_joy: ["belly_joy", "belly_joy_2"],
+  purr: ["purr", "happy_long_2"],
+  idle_qq: ["happy_long_2", "purr", "cute_short"]
+};
+
+/**
+ * Picks a concrete audio clip ID for a given cryType, rotating away from the
+ * immediately preceding clip when variants exist so repeated pets feel alive.
+ */
+export function pickClipForCryType(cryType = "cute_short", lastClip = null, randomVal = Math.random()) {
+  const pool = CLIP_VARIANTS[cryType];
+  if (pool && pool.length > 0) {
+    const candidates = pool.length > 1 && lastClip ? pool.filter((id) => id !== lastClip) : pool;
+    const list = candidates.length > 0 ? candidates : pool;
+    return list[Math.floor(randomVal * list.length) % list.length];
+  }
+  if (VOICE_CLIPS.includes(cryType)) {
+    return cryType;
+  }
+  return "cute_short";
+}
 
 /**
  * Computes natural playback rate for a given evolution form and voice variant.
@@ -45,6 +73,7 @@ export class GomachanSoundEngine {
     this.decodedBuffers = new Map(); // clipId -> AudioBuffer
     this.decodingMap = new Map();    // clipId -> Promise<AudioBuffer | null>
     this.activeSources = [];
+    this.lastPlayedClip = null;
     this.preloadRawAssets();
   }
 
@@ -289,29 +318,26 @@ export class GomachanSoundEngine {
     const operaVibrato = state.voiceVariant === "opera";
 
     if (cryType === "delinquent_dere") {
-      // Cheeky "キュァ！" then sweet dere "キュー♪"
+      // Cheeky "キュァ！" then sweet dere "キュッ♪"
+      const dereClip = pickClipForCryType("cute_short", this.lastPlayedClip);
+      this.lastPlayedClip = dereClip;
       Promise.all([
         this.getDecodedBuffer("delinquent_cool"),
-        this.getDecodedBuffer("cute_short")
+        this.getDecodedBuffer(dereClip)
       ]).then(([coolBuf, cuteBuf]) => {
         if (this.muted) return;
         if (coolBuf) {
           this.playBuffer(coolBuf, { startDelay: 0, rate: Math.min(1.05, rate), volume: 0.88, operaVibrato });
         }
         if (cuteBuf) {
-          const delay = coolBuf ? Math.min(0.62, coolBuf.duration / Math.max(0.8, rate) + 0.05) : 0;
-          this.playBuffer(cuteBuf, { startDelay: delay, rate: Math.min(1.22, rate * 1.12), volume: 0.96, operaVibrato });
+          const delay = coolBuf ? Math.min(0.88, (coolBuf.duration / Math.max(0.8, rate)) * 0.78) : 0;
+          this.playBuffer(cuteBuf, { startDelay: delay, rate: Math.min(1.20, rate * 1.08), volume: 0.96, operaVibrato });
         }
       });
     } else {
-      let clipId = cryType;
-      let volume = 0.95;
-      if (cryType === "idle_qq") {
-        clipId = "happy_long";
-        volume = 0.56;
-      } else if (!VOICE_CLIPS.includes(clipId)) {
-        clipId = "cute_short";
-      }
+      const clipId = pickClipForCryType(cryType, this.lastPlayedClip);
+      this.lastPlayedClip = clipId;
+      const volume = cryType === "idle_qq" ? 0.62 : 0.95;
 
       this.getDecodedBuffer(clipId).then((buf) => {
         if (this.muted || !buf) return;

@@ -15,7 +15,7 @@ import {
   decodeBackupData,
   chooseBetterSave
 } from "../src/storage.js";
-import { VOICE_CLIPS, computePlaybackRate } from "../src/sound.js";
+import { VOICE_CLIPS, CLIP_VARIANTS, computePlaybackRate, pickClipForCryType } from "../src/sound.js";
 
 test("createInitialState initializes Gomachan with healthy fullness and mood", () => {
   const t0 = Date.UTC(2026, 10, 28, 0, 0, 0);
@@ -191,10 +191,19 @@ test("chooseBetterSave recovers from IndexedDB mirror when localStorage is missi
 
 test("VOICE_CLIPS and computePlaybackRate provide bounded cute pitch adjustments", () => {
   assert.ok(VOICE_CLIPS.includes("happy_long"));
+  assert.ok(VOICE_CLIPS.includes("happy_long_2"));
   assert.ok(VOICE_CLIPS.includes("eating"));
   assert.equal(computePlaybackRate({ form: "baby", voiceVariant: "normal" }), 1.0);
   const fairyRate = computePlaybackRate({ form: "angel", voiceVariant: "fairy" });
   const huskyRate = computePlaybackRate({ form: "delinquent", voiceVariant: "husky" });
   assert.ok(fairyRate > 1.05 && fairyRate <= 1.28);
   assert.ok(huskyRate >= 0.76 && huskyRate < 0.95);
+});
+
+test("pickClipForCryType rotates variants and falls back safely for unknown cry types", () => {
+  assert.equal(pickClipForCryType("happy_long", "happy_long", 0.0), "happy_long_2");
+  assert.equal(pickClipForCryType("happy_long", "happy_long_2", 0.0), "happy_long");
+  assert.ok(CLIP_VARIANTS.idle_qq.includes(pickClipForCryType("idle_qq", null, 0.5)));
+  assert.equal(pickClipForCryType("angel_joy", "angel_joy", 0.5), "angel_joy");
+  assert.equal(pickClipForCryType("unknown_cry", null, 0.5), "cute_short");
 });

@@ -23,7 +23,7 @@ import {
   encodeBackupCode,
   decodeBackupData
 } from "./storage.js";
-import { GomachanSoundEngine } from "./sound.js?v=6";
+import { GomachanSoundEngine } from "./sound.js?v=7";
 import { Gomachan3DScene } from "./gomachan3d.js";
 
 class GomachanApp {
